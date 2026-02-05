@@ -1,0 +1,15 @@
+# Distributed AI Gym Project Dependencies
+# Use with Python 3.12 virtual environment
+
+# Core RL framework
+ray[rllib]>=2.9.0
+
+# Environment
+gymnasium>=1.1.1
+box2d==2.3.10
+
+# Visualization & logging
+tensorboard>=2.20.0
+
+# ML framework (RLlib will use this)
+torch>=2.0.0
