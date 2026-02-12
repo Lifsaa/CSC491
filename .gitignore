@@ -16,3 +16,5 @@ ray_results/
 # OS
 .DS_Store
 Thumbs.db
+
+# We want results/*.json tracked -- don't ignore them

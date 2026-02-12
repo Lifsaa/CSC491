@@ -6,99 +6,65 @@
 
 ---
 
-## Background
+## Overview
 
-### What is Reinforcement Learning?
-
-Reinforcement learning (RL) is a type of machine learning where an agent learns to make decisions by interacting with an environment. The agent takes actions, observes outcomes, and receives rewards. Over time, it learns a policy (strategy) that maximizes cumulative reward.
-
-### The LunarLander Environment
-
-LunarLander-v3 is a classic RL benchmark from OpenAI Gymnasium. The task: land a spacecraft safely between two flags on a landing pad.
-
-**What the agent sees** (8 observations):
-- Position (x, y)
-- Velocity (horizontal, vertical)
-- Angle and angular velocity
-- Whether each leg is touching ground
-
-**What the agent can do** (4 actions):
-- Do nothing
-- Fire left engine
-- Fire main engine
-- Fire right engine
-
-**Score interpretation**:
-| Score Range | Meaning |
-|-------------|---------|
-| -200 to -100 | Crashing, no control |
-| -100 to 0 | Some control, not landing |
-| 0 to +100 | Controlled descent, landing attempts |
-| +100 to +200 | Good landings with some issues |
-| **+200 and above** | **Successful, controlled landing** |
-
-The environment is considered "solved" when the agent consistently achieves +200 or higher.
-
-### Tech Stack
-| Component | Technology |
-|-----------|------------|
-| Distributed RL | Ray RLlib 2.53 |
-| Environment | Gymnasium (LunarLander-v3) |
-| Neural network | PyTorch |
-| Language | Python 3.12 |
+We ran our first set of local baseline experiments to measure how worker count affects training speed. The goal: establish numbers we can compare against when teammates run the same configs on different hardware, and eventually when we move to NRP Nautilus for real distributed training.
 
 ---
 
-## Baseline Experiment
+## Hardware
 
-### Configuration
-| Parameter | Value |
-|-----------|-------|
-| Environment | LunarLander-v3 |
-| Algorithm | PPO |
-| Workers | 1 (single process) |
-| Iterations | 30 |
-| Training time | ~10 minutes |
+| Spec | Value |
+|------|-------|
+| OS | Windows 11 |
+| CPU | AMD (16 cores) |
+| RAM | 15.2 GB |
+| GPU | Not used (CPU-only training) |
+| Python | 3.12.10 |
 
-### Results
+---
 
-| Metric | Value | Interpretation |
-|--------|-------|----------------|
-| Starting reward | -220 | Random crashing |
-| Final reward | +39 | Controlled flight, landing attempts |
-| Best reward | +65 | Best single iteration |
-| Total improvement | +285 points | Significant learning |
-| Success rate | 0% | Not yet reaching +200 threshold |
+## Scaling Results
 
-### Learning Progression
+We ran PPO on LunarLander-v3 with 1, 2, and 4 workers, 30 iterations each.
 
-```
-Iteration   Reward    What's Happening
----------   ------    ----------------
-1           -220      Random actions, immediate crash
-5           -107      Learning to fire engines
-10          -62       Controlled hovering
-16          -25       Approaching landing zone
-22          -8        Near-controlled descent
-26          +19       First positive! Attempting landing
-29          +65       Best performance
-30          +39       Final (some variance is normal)
-```
+| Workers | Training Time | Speedup vs 1w | Best Reward | Final Reward | Avg Iter Time |
+|---------|--------------|----------------|-------------|--------------|---------------|
+| 1 | 10.4 min | 1.0x | +111 | +71 | ~20s |
+| 2 | 8.1 min | 1.3x | +88 | -27 | ~16s |
+| 4 | 5.0 min | 2.1x | +125 | +115 | ~10s |
 
-### Analysis
+Going from 1 to 4 workers roughly halved training time. That's a 2.1x speedup, not 4x — which makes sense because all workers share the same CPU and memory. There's overhead from coordinating workers and they're competing for resources.
 
-1. **Clear learning signal** - Reward improved consistently from -220 to +65
-2. **Not converged** - Agent hasn't reached +200 (successful landing) yet
-3. **Needs more training** - 30 iterations shows learning, ~100-200 needed for mastery
-4. **Baseline established** - 10 min with 1 worker = reference for distributed speedup
+Per-iteration time tells the cleaner story: ~20s with 1 worker drops to ~10s with 4 workers. More workers collect experience faster, so each training step finishes sooner.
+
+---
+
+## Learning Quality
+
+All three configs show the agent learning. Rewards start around -150 to -210 (crashing) and climb into positive territory by iteration 20-25. None hit the +200 "solved" threshold, but that's expected — 30 iterations isn't enough for full convergence.
+
+The key observation: **more workers didn't hurt learning quality**. The agent learns just as well (or slightly better) with 4 workers as with 1. It just does it faster.
+
+The 2-worker run had a lower final reward (-27) compared to 1-worker (+71) and 4-worker (+115), but it still peaked at +88. This kind of run-to-run variance is normal in RL — the agent explores randomly and sometimes finds better strategies.
+
+---
+
+## Open Questions
+
+These results are from one machine. We don't know yet:
+
+1. **Does hardware change the scaling?** Thomas and Kyle are running the same experiment on Mac Pros. If they see a different speedup ratio, that tells us CPU architecture matters for local parallelism.
+
+2. **Where does local scaling max out?** We tested up to 4 workers on 16 cores. On Nautilus with separate machines, the bottleneck shifts from CPU sharing to network communication.
+
+3. **What happens with more training?** At 100+ iterations, the agent should reach +200 (solved). Does the speedup hold at longer training runs?
 
 ---
 
 ## Next Steps
 
-| Task | Purpose |
-|------|---------|
-| **Scale workers (2, 4, 8)** | Measure speedup from parallelism |
-| **Run 100+ iterations** | Reach convergence (+200 reward) |
-| **Plot learning curves** | Visualize reward over time |
-| **Compare worker configs** | Analyze distributed efficiency |
+- Collect results from Thomas and Kyle on Mac Pros
+- Compare scaling across hardware using `compare.py`
+- Begin NRP Nautilus setup for real distributed experiments
+- Run longer training (100+ iterations) to test convergence
