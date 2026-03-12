@@ -29,7 +29,8 @@ print("Ready.\n")
 
 ENVIRONMENT = "LunarLander-v3"
 SUCCESS_THRESHOLD = 200  # reward > 200 = successful landing
-RESULTS_DIR = os.path.join(os.path.dirname(__file__), "..", "results")
+RESULTS_DIR = os.environ.get("RESULTS_DIR",
+              os.path.join(os.path.dirname(__file__), "..", "results"))
 
 
 def get_hardware_info(use_cuda):
@@ -96,6 +97,8 @@ def main():
                         help="your name (used in the output filename)")
     parser.add_argument("--no-cuda", action="store_true",
                         help="force CPU even if GPU is available")
+    parser.add_argument("--cluster", action="store_true",
+                        help="connect to existing Ray cluster (for Nautilus)")
     args = parser.parse_args()
 
     num_workers = args.workers
@@ -114,7 +117,10 @@ def main():
     print(f"Output:       {output_file}")
     print("-" * 50)
 
-    ray.init()
+    if args.cluster:
+        ray.init(address="auto")
+    else:
+        ray.init()
 
     config = (
         PPOConfig()

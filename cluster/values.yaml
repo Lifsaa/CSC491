@@ -1,0 +1,27 @@
+image:
+  repository: rayproject/ray
+  tag: 2.46.0
+head:
+  rayStartParams:
+    block: "true"
+    dashboard-host: "0.0.0.0"
+  resources:
+    limits:
+      cpu: "2"
+      memory: "8G"
+    requests:
+      cpu: "2"
+      memory: "8G"
+worker:
+  replicas: 16
+  minReplicas: 16
+  maxReplicas: 16
+  rayStartParams:
+    block: "true"
+  resources:
+    limits:
+      cpu: "1"
+      memory: "2G"
+    requests:
+      cpu: "1"
+      memory: "2G"
