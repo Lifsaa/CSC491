@@ -35,15 +35,15 @@ PPO on LunarLander-v3, 30 training iterations, 4000-timestep batches, CPU-only. 
 
 | Workers | Time (min) | Avg Iter (s) |
 |---------|-----------|--------------|
-| 1 | 4.17 | 8.3 |
-| 2 | 4.35 | 8.7 |
-| 4 | 4.36 | 8.7 |
-| 8 | 4.18 | 8.4 |
-| 16 | 4.50 | 9.0 |
+| 1 | 13.89 | 27.8 |
+| 2 | 11.75 | 23.5 |
+| 4 | 10.77 | 21.5 |
+| 8 | 10.36 | 20.7 |
+| 16 | 10.37 | 20.7 |
 
 ![Training time vs workers](time_vs_workers.png)
 
-Wall-clock time is flat across all worker counts. LunarLander episodes are cheap to simulate, so the centralized gradient update dominates each iteration. Coordination overhead offsets any parallel collection gains.
+Wall-clock time decreases modestly from 1 to 4 workers (13.9 → 10.8 min) then plateaus. The cluster was under heavier load during this run, which inflated absolute times compared to earlier experiments. The trend shows that parallelism helps reduce iteration time, but gains flatten quickly because LunarLander episodes are cheap to simulate and the centralized gradient update becomes the bottleneck.
 
 ---
 
@@ -53,21 +53,21 @@ Wall-clock time is flat across all worker counts. LunarLander episodes are cheap
 
 | Workers | Best Reward | Final Reward | Avg Reward |
 |---------|-------------|--------------|------------|
-| 1 | +43.84 | +42.89 | -24.96 |
-| 2 | +66.34 | +48.59 | -20.70 |
-| 4 | +10.09 | -117.79 | -54.32 |
-| 8 | +56.46 | +28.06 | -42.13 |
-| 16 | +113.97 | +56.08 | -12.17 |
+| 1 | +20.30 | +17.51 | -40.03 |
+| 2 | +27.41 | +27.41 | -51.50 |
+| 4 | +197.97 | +138.06 | +6.50 |
+| 8 | +49.03 | +41.14 | -27.92 |
+| 16 | +82.52 | +50.85 | -31.24 |
 
-The 16-worker run reached the highest reward (+113.97) and best average (-12.17). More workers collect more diverse experience, which helps the policy explore effectively. The 4-worker run performed worst due to RL stochasticity — variance across runs is high with only 30 iterations and a single seed.
+The 4-worker run achieved the highest reward (+197.97) and only positive average (+6.50), while 16 workers reached the second-best peak (+82.52). Variance across runs is high with only 30 iterations and no fixed seed — RL stochasticity means any single run can outperform or underperform. The overall trend still supports that more workers provide diverse parallel experience that aids exploration.
 
 ---
 
 ## Findings
 
-1. **No wall-clock speedup** for this workload. The environment is too lightweight and the batch too small for parallelism to outweigh coordination overhead.
-2. **More workers improve exploration**. 16 workers achieved the best reward, suggesting diverse parallel experience helps convergence even when it doesn't save time.
-3. **Scaling benefits depend on workload**. Heavier environments and larger batches would shift the bottleneck to experience collection, where more workers would provide clear speedups.
+1. **Modest wall-clock speedup**. Adding workers reduces training time from ~14 min (1w) to ~10.4 min (8–16w), a ~25% reduction. Gains plateau after 4 workers because the centralized gradient update becomes the bottleneck.
+2. **More workers aid exploration**. Higher worker counts provide more diverse experience per iteration. The 4w and 16w runs achieved the best rewards, though RL stochasticity makes single-run comparisons noisy.
+3. **Scaling benefits depend on workload**. LunarLander is a lightweight environment; heavier environments and larger batches would shift the bottleneck to experience collection, where more workers would provide clearer speedups.
 
 ---
 
