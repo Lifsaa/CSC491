@@ -51,7 +51,7 @@ else
     log "Deploying Ray cluster to namespace $NS..."
     helm uninstall raycluster -n "$NS" 2>/dev/null || true
     sleep 5
-    helm install raycluster kuberay/ray-cluster -n "$NS" -f "$VALUES_FILE"
+    helm install raycluster kuberay/ray-cluster -n "$NS" -f "$(cygpath -w "$VALUES_FILE" 2>/dev/null || echo "$VALUES_FILE")"
 fi
 
 # --- Step 2: Wait for all pods to be Running ---
@@ -106,20 +106,19 @@ kubectl exec "$HEAD" -n "$NS" -- python -c "import ray; ray.init(); print(ray.cl
 # --- Step 5: Copy code and install deps ---
 
 log "Copying train.py to head pod..."
-kubectl cp "$TRAIN_SCRIPT" "$HEAD":/tmp/train.py -n "$NS"
+(cd "$ROOT_DIR" && kubectl cp "src/train.py" "$HEAD":/tmp/train.py -n "$NS")
 
 log "Installing dependencies on head pod..."
+kubectl exec "$HEAD" -n "$NS" -- /home/ray/anaconda3/bin/conda install -y -q -c conda-forge box2d-py
 kubectl exec "$HEAD" -n "$NS" -- pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-kubectl exec "$HEAD" -n "$NS" -- conda install -y -q -c conda-forge gymnasium box2d-py
-kubectl exec "$HEAD" -n "$NS" -- pip install -q pygame
-kubectl exec "$HEAD" -n "$NS" -- pip install numpy==1.26.4 "pandas<2.1"
+kubectl exec "$HEAD" -n "$NS" -- pip install -q gymnasium pygame
 
 log "Installing torch + gymnasium on all worker pods..."
 WORKER_PODS=$(kubectl get pods --selector=ray.io/node-type=worker \
     -o custom-columns=POD:.metadata.name --no-headers -n "$NS")
 
 for wp in $WORKER_PODS; do
-    kubectl exec "$wp" -n "$NS" -- pip install -q torch --index-url https://download.pytorch.org/whl/cpu &
+    kubectl exec "$wp" -n "$NS" -- bash -c "/home/ray/anaconda3/bin/conda install -y -q -c conda-forge box2d-py && pip install -q torch --index-url https://download.pytorch.org/whl/cpu" &
 done
 wait
 log "Torch installed on all workers."
@@ -147,8 +146,8 @@ log "Copying results from head pod..."
 mkdir -p "$RESULTS_DIR"
 for w in "${WORKERS[@]}"; do
     REMOTE="/tmp/results/${w}w_cpu_${NAME}.json"
-    LOCAL="$RESULTS_DIR/${w}w_cpu_${NAME}.json"
-    kubectl cp "$HEAD":"$REMOTE" "$LOCAL" -n "$NS" 2>/dev/null || \
+    LOCAL_REL="results/${w}w_cpu_${NAME}.json"
+    (cd "$ROOT_DIR" && MSYS_NO_PATHCONV=1 kubectl cp "$HEAD":"$REMOTE" "$LOCAL_REL" -n "$NS") 2>/dev/null || \
         echo "  warning: could not copy $REMOTE"
 done
 
@@ -156,7 +155,7 @@ done
 
 log "Results summary:"
 echo ""
-python "$ROOT_DIR/src/compare.py"
+(cd "$ROOT_DIR" && python src/compare.py)
 
 echo ""
 log "All done. Results saved to $RESULTS_DIR/"
