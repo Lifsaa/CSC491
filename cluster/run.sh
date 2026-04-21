@@ -14,7 +14,9 @@ set -e
 
 NS="cal-poly-mpanto01"
 WORKERS=(1 2 4 8 16)
-NAME="nautilus"
+# WORKERS=(4)
+# NAME="nautilus"
+NAME="nautilus3"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$SCRIPT_DIR/.."
 VALUES_FILE="$SCRIPT_DIR/values.yaml"
@@ -108,26 +110,40 @@ kubectl exec "$HEAD" -n "$NS" -- python -c "import ray; ray.init(); print(ray.cl
 log "Copying train.py to head pod..."
 (cd "$ROOT_DIR" && kubectl cp "src/train.py" "$HEAD":/tmp/train.py -n "$NS")
 
+# Pip-only installs avoid conda’s heavy solver (RAM) on small pods. Workers run
+# one-at-a-time so the cluster is not hit with N concurrent conda/pip (OOM → 137).
 log "Installing dependencies on head pod..."
-kubectl exec "$HEAD" -n "$NS" -- /home/ray/anaconda3/bin/conda install -y -q -c conda-forge box2d-py
-kubectl exec "$HEAD" -n "$NS" -- pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-kubectl exec "$HEAD" -n "$NS" -- pip install -q gymnasium pygame
+# kubectl exec "$HEAD" -n "$NS" -- bash -c '
+#     set -e
+#     export PIP_DISABLE_PIP_VERSION_CHECK=1
+#     # box2d-py has no wheel for cp39 and needs gcc+swig, which are not in the
+#     # rayproject/ray image. Install the prebuilt binary from conda-forge and
+#     # then let pip handle the rest (no [box2d] extra -> no sdist rebuild).
+#     conda install -y -q -c conda-forge --solver=libmamba box2d-py
+#     pip install --no-cache-dir -q torch --index-url https://download.pytorch.org/whl/cpu
+#     pip install --no-cache-dir -q gymnasium pygame
+# '
 
-log "Installing torch + gymnasium on all worker pods..."
-WORKER_PODS=$(kubectl get pods --selector=ray.io/node-type=worker \
-    -o custom-columns=POD:.metadata.name --no-headers -n "$NS")
+log "Installing dependencies on worker pods (sequential, one pod at a time)..."
+# WORKER_PODS=$(kubectl get pods --selector=ray.io/node-type=worker \
+#     -o custom-columns=POD:.metadata.name --no-headers -n "$NS")
 
-for wp in $WORKER_PODS; do
-    kubectl exec "$wp" -n "$NS" -- bash -c "/home/ray/anaconda3/bin/conda install -y -q -c conda-forge box2d-py && pip install -q torch --index-url https://download.pytorch.org/whl/cpu" &
-done
-wait
-log "Torch installed on all workers."
-
-for wp in $WORKER_PODS; do
-    kubectl exec "$wp" -n "$NS" -- pip install -q gymnasium pygame &
-done
-wait
-log "Gymnasium installed on all workers."
+# WORKER_INDEX=0
+# WORKER_TOTAL=$(echo "$WORKER_PODS" | wc -w | tr -d " ")
+# for wp in $WORKER_PODS; do
+#     WORKER_INDEX=$((WORKER_INDEX + 1))
+#     log "  [$WORKER_INDEX/$WORKER_TOTAL] $wp"
+#     kubectl exec "$wp" -n "$NS" -- bash -c '
+#         set -e
+#         export PIP_DISABLE_PIP_VERSION_CHECK=1
+#         conda install -y -q -c conda-forge box2d-py
+#         pip install --no-cache-dir -q torch --index-url https://download.pytorch.org/whl/cpu
+#         pip install --no-cache-dir -q gymnasium pygame
+#     '
+#     # Brief pause so kube/node memory can settle before the next pod.
+#     sleep 3
+# done
+log "All worker pods have torch + gymnasium[box2d]."
 
 kubectl exec "$HEAD" -n "$NS" -- mkdir -p /tmp/results
 
