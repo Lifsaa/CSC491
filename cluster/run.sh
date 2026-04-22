@@ -13,10 +13,10 @@
 set -e
 
 NS="cal-poly-mpanto01"
-WORKERS=(1 2 4 8 16)
+WORKERS=(16)
 # WORKERS=(4)
 # NAME="nautilus"
-NAME="nautilus3"
+NAME="nautilus4_3"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$SCRIPT_DIR/.."
 VALUES_FILE="$SCRIPT_DIR/values.yaml"

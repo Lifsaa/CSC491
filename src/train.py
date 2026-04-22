@@ -84,7 +84,15 @@ def extract_metrics(result):
     )
     timesteps = result.get("num_env_steps_sampled") or 0
 
-    return reward, episode_len, episodes, timesteps
+    evaluation = result.get("evaluation") or {}
+    evaluation_env_runners = evaluation.get("env_runners") or {}
+    eval_reward = (
+        evaluation_env_runners.get("episode_return_mean")
+        or evaluation.get("episode_reward_mean")
+        or reward
+    )
+
+    return reward, episode_len, episodes, timesteps, eval_reward
 
 
 def main():
@@ -125,7 +133,26 @@ def main():
     config = (
         PPOConfig()
         .environment(ENVIRONMENT)
-        .env_runners(num_env_runners=num_workers)
+        .env_runners(num_env_runners=num_workers,
+                    rollout_fragment_length=200)
+        .training(
+            train_batch_size=max(4000, 1000 * num_workers), #ensures we use all data collected
+            minibatch_size=256, #splits to n small batches. higher n increases noise and improves generalization. lower n is more stable
+            num_epochs=20, #reuses batch collected for n gradient update passes before discarding
+            lr=3e-4, #learning rate
+            gamma=0.999, # discount factor - looks for future rewards
+            lambda_=0.98, #
+            clip_param=0.2, #limits how drastic a policy could be changed per update
+            entropy_coeff=0.01, #encourages exploration (prevents learning behaviors too early)
+        )
+        .rl_module(model_config_dict={
+            "fcnet_hiddens": [256, 256],
+            "fcnet_activation": "tanh" })
+
+        .evaluation(evaluation_interval=5,
+            evaluation_num_env_runners=1,
+            evaluation_duration=10,
+            evaluation_config={"explore": False})
         .framework("torch")
         .resources(num_gpus=num_gpus)
     )
@@ -144,7 +171,7 @@ def main():
         result = algo.train()
         iter_time = time.time() - iter_start
 
-        reward, ep_len, episodes, timesteps = extract_metrics(result)
+        reward, ep_len, episodes, timesteps, eval_reward = extract_metrics(result)
 
         is_successful = bool(reward >= SUCCESS_THRESHOLD)
         if is_successful:
@@ -158,6 +185,7 @@ def main():
             "timesteps": int(timesteps),
             "iter_time_sec": round(iter_time, 1),
             "success": is_successful,
+            "eval_reward": eval_reward,
         })
 
         mark = "+" if is_successful else " "
@@ -208,3 +236,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
