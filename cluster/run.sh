@@ -10,13 +10,17 @@
 #   ./cluster/run.sh --cleanup        tear down the cluster when done
 #
 
+#added iterations line on the execution here of train.py. Goal is to
+#get one of the workers to spend 10 min training. B/c 16 worjers spet 10
+#min to train. If another worker spends 10 minutes and gets 
+
 set -e
 
 NS="cal-poly-mpanto01"
-WORKERS=(16)
+WORKERS=(1 2 4 8 16)
 # WORKERS=(4)
-# NAME="nautilus"
-NAME="nautilus4_3"
+NAME="nautilus"
+# NAME="nautilus4_100_iteration"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$SCRIPT_DIR/.."
 VALUES_FILE="$SCRIPT_DIR/values.yaml"
@@ -152,7 +156,7 @@ kubectl exec "$HEAD" -n "$NS" -- mkdir -p /tmp/results
 for w in "${WORKERS[@]}"; do
     log "Running experiment: $w workers, 30 iterations..."
     kubectl exec "$HEAD" -n "$NS" -- \
-        env RESULTS_DIR=/tmp/results python /tmp/train.py --workers "$w" --name "$NAME" --cluster
+        env RESULTS_DIR=/tmp/results python /tmp/train.py --workers "$w" --name "$NAME" --cluster --iterations 30
     echo ""
 done
 
