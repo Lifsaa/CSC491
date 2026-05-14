@@ -5,7 +5,7 @@
     "cpu_cores": 64,
     "ram_gb": 251.5,
     "python": "3.9.22",
-    "cuda_available": false,
+    "cuda_available": false ,
     "using_cuda": false
   },
   "config": {

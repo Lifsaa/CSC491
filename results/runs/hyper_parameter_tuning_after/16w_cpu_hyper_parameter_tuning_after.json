@@ -1,0 +1,92 @@
+{
+  "hardware": {
+    "os": "Linux 6.8.0-111-generic",
+    "cpu": "x86_64",
+    "cpu_cores": 80,
+    "ram_gb": 346.0,
+    "python": "3.9.22",
+    "cuda_available": false,
+    "using_cuda": false
+  },
+  "config": {
+    "environment": "LunarLander-v3",
+    "algorithm": "PPO",
+    "num_workers": 16,
+    "num_iterations": 5,
+    "num_gpus": 0,
+    "hpo_config_path": null,
+    "ppo_hyperparameters": {
+      "lr": 0.0003,
+      "gamma": 0.999,
+      "lambda_": 0.98,
+      "clip_param": 0.2,
+      "entropy_coeff": 0.01,
+      "num_epochs": 20,
+      "fcnet_hiddens": [
+        256,
+        256
+      ],
+      "fcnet_activation": "tanh"
+    }
+  },
+  "summary": {
+    "total_time_min": 0.75,
+    "final_reward": -100.66,
+    "best_reward": -100.66,
+    "avg_reward": -136.34,
+    "avg_episode_len": 93.4,
+    "success_rate_pct": 0.0
+  },
+  "iterations": [
+    {
+      "iteration": 1,
+      "reward": -201.85,
+      "episode_len": 93.5,
+      "episodes": 168,
+      "timesteps": 0,
+      "iter_time_sec": 8.5,
+      "success": false,
+      "eval_reward": -201.85092172299287
+    },
+    {
+      "iteration": 2,
+      "reward": -141.52,
+      "episode_len": 89.5,
+      "episodes": 174,
+      "timesteps": 0,
+      "iter_time_sec": 8.3,
+      "success": false,
+      "eval_reward": -141.52333546171914
+    },
+    {
+      "iteration": 3,
+      "reward": -125.92,
+      "episode_len": 88.6,
+      "episodes": 180,
+      "timesteps": 0,
+      "iter_time_sec": 8.0,
+      "success": false,
+      "eval_reward": -125.91887867110063
+    },
+    {
+      "iteration": 4,
+      "reward": -111.75,
+      "episode_len": 95.3,
+      "episodes": 163,
+      "timesteps": 0,
+      "iter_time_sec": 8.4,
+      "success": false,
+      "eval_reward": -111.75268894009488
+    },
+    {
+      "iteration": 5,
+      "reward": -100.66,
+      "episode_len": 100.2,
+      "episodes": 149,
+      "timesteps": 0,
+      "iter_time_sec": 11.7,
+      "success": false,
+      "eval_reward": -241.39091219584014
+    }
+  ]
+}

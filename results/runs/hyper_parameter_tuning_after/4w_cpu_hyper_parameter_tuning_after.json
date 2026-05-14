@@ -1,0 +1,92 @@
+{
+  "hardware": {
+    "os": "Linux 6.8.0-111-generic",
+    "cpu": "x86_64",
+    "cpu_cores": 80,
+    "ram_gb": 346.0,
+    "python": "3.9.22",
+    "cuda_available": false,
+    "using_cuda": false
+  },
+  "config": {
+    "environment": "LunarLander-v3",
+    "algorithm": "PPO",
+    "num_workers": 4,
+    "num_iterations": 5,
+    "num_gpus": 0,
+    "hpo_config_path": null,
+    "ppo_hyperparameters": {
+      "lr": 0.0003,
+      "gamma": 0.999,
+      "lambda_": 0.98,
+      "clip_param": 0.2,
+      "entropy_coeff": 0.01,
+      "num_epochs": 20,
+      "fcnet_hiddens": [
+        256,
+        256
+      ],
+      "fcnet_activation": "tanh"
+    }
+  },
+  "summary": {
+    "total_time_min": 0.29,
+    "final_reward": -136.51,
+    "best_reward": -136.51,
+    "avg_reward": -159.37,
+    "avg_episode_len": 92.0,
+    "success_rate_pct": 0.0
+  },
+  "iterations": [
+    {
+      "iteration": 1,
+      "reward": -191.95,
+      "episode_len": 88.9,
+      "episodes": 44,
+      "timesteps": 0,
+      "iter_time_sec": 3.4,
+      "success": false,
+      "eval_reward": -191.94502734243332
+    },
+    {
+      "iteration": 2,
+      "reward": -186.23,
+      "episode_len": 92.8,
+      "episodes": 43,
+      "timesteps": 0,
+      "iter_time_sec": 3.2,
+      "success": false,
+      "eval_reward": -186.23118407036833
+    },
+    {
+      "iteration": 3,
+      "reward": -140.02,
+      "episode_len": 90.7,
+      "episodes": 39,
+      "timesteps": 0,
+      "iter_time_sec": 3.3,
+      "success": false,
+      "eval_reward": -140.01616939275442
+    },
+    {
+      "iteration": 4,
+      "reward": -142.15,
+      "episode_len": 99.0,
+      "episodes": 42,
+      "timesteps": 0,
+      "iter_time_sec": 3.2,
+      "success": false,
+      "eval_reward": -142.1525007590386
+    },
+    {
+      "iteration": 5,
+      "reward": -136.51,
+      "episode_len": 88.8,
+      "episodes": 45,
+      "timesteps": 0,
+      "iter_time_sec": 4.3,
+      "success": false,
+      "eval_reward": -127.93808020425854
+    }
+  ]
+}

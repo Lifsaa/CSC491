@@ -1,0 +1,16 @@
+{
+  "clip_param": 0.19379352758516566,
+  "entropy_coeff": 0.0078046253227925955,
+  "fcnet_hiddens": [
+    256,
+    256,
+    128
+  ],
+  "gamma": 0.9986524809067344,
+  "lambda_": 0.9208601507535534,
+  "lr": 4.8230918157835166e-05,
+  "max_iterations": 2,
+  "num_epochs": 20,
+  "num_gpus": 0,
+  "num_workers": 1
+}

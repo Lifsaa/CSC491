@@ -1,0 +1,56 @@
+Failure # 1 (occurred at 2026-05-03_21-24-52)
+[36mray::ImplicitFunc.train()[39m (pid=41695, ip=127.0.0.1, actor_id=43019c73a9d956063af8f75e01000000, repr=ppo_tune_trainable)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/tune/trainable/trainable.py", line 331, in train
+    raise skipped from exception_cause(skipped)
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/air/_internal/util.py", line 98, in run
+    self._ret = self._target(*self._args, **self._kwargs)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/tune/trainable/function_trainable.py", line 44, in <lambda>
+    training_func=lambda: self._trainable_func(self.config),
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/tune/trainable/function_trainable.py", line 249, in _trainable_func
+    output = fn()
+             ^^^^
+  File "/Users/thomashagos/csc491/CSC491/src/tune_hpo.py", line 87, in ppo_tune_trainable
+    algo = cfg.build()
+           ^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/_common/deprecation.py", line 135, in _ctor
+    return obj(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/rllib/algorithms/algorithm_config.py", line 5879, in build
+    return self.build_algo(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/rllib/algorithms/algorithm_config.py", line 1006, in build_algo
+    return algo_class(
+           ^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/rllib/algorithms/algorithm.py", line 579, in __init__
+    super().__init__(
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/tune/trainable/trainable.py", line 158, in __init__
+    self.setup(copy.deepcopy(self.config))
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/rllib/algorithms/algorithm.py", line 825, in setup
+    self.env_runner_group = EnvRunnerGroup(
+                            ^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/rllib/env/env_runner_group.py", line 197, in __init__
+    self._setup(
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/rllib/env/env_runner_group.py", line 271, in _setup
+    self.add_workers(
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/rllib/env/env_runner_group.py", line 766, in add_workers
+    self._make_worker(
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/rllib/env/env_runner_group.py", line 1277, in _make_worker
+    ray.remote(**self._remote_args)(self.env_runner_cls)
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/actor.py", line 1490, in remote
+    return actor_cls._remote(args=args, kwargs=kwargs, **updated_options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/actor.py", line 1736, in _remote
+    placement_group = _configure_placement_group_based_on_context(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/util/placement_group.py", line 576, in _configure_placement_group_based_on_context
+    check_placement_group_index(placement_group, bundle_index)
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/ray/util/placement_group.py", line 334, in check_placement_group_index
+    raise ValueError(
+ValueError: placement group bundle index 1 is invalid. Valid placement group indexes: 0-1

@@ -1,0 +1,26 @@
+{
+  "environment": "LunarLander-v3",
+  "hpo_mode": "asha",
+  "metric": "eval_reward",
+  "metric_mode": "max",
+  "best_eval_reward": null,
+  "best_hyperparameters": {
+    "lr": 4.8230918157835166e-05,
+    "gamma": 0.9986524809067344,
+    "lambda_": 0.9208601507535534,
+    "clip_param": 0.19379352758516566,
+    "entropy_coeff": 0.0078046253227925955,
+    "num_epochs": 20,
+    "fcnet_hiddens": [
+      256,
+      256,
+      128
+    ]
+  },
+  "best_trial_local_path": "/Users/thomashagos/csc491/CSC491/src/../results/ray_tune/asha_smoke/ppo_tune_trainable_2fcd7_00000_0_clip_param=0.1938,entropy_coeff=0.0078,fcnet_hiddens=256_256_128,gamma=0.9987,lambda=0.9209,lr=0._2026-05-03_21-24-48",
+  "experiment_path": "/Users/thomashagos/csc491/CSC491/src/../results/ray_tune/asha_smoke",
+  "num_samples": 1,
+  "max_iterations": 2,
+  "workers": 1,
+  "num_gpus": 0
+}
