@@ -13,8 +13,12 @@ RESULTS_DIR = os.path.join(os.path.dirname(__file__), "..", "results")
 
 
 def load_results():
-    """Load every JSON file in the results folder."""
-    files = sorted(glob.glob(os.path.join(RESULTS_DIR, "*.json")))
+    """Load training result JSON files from flat and grouped layouts."""
+    patterns = [
+        os.path.join(RESULTS_DIR, "[0-9]*w_*.json"),
+        os.path.join(RESULTS_DIR, "runs", "*", "[0-9]*w_*.json"),
+    ]
+    files = sorted({path for pattern in patterns for path in glob.glob(pattern)})
     runs = []
 
     for path in files:
@@ -22,7 +26,7 @@ def load_results():
             with open(path) as f:
                 data = json.load(f)
             runs.append({
-                "file": os.path.basename(path),
+                "file": os.path.relpath(path, RESULTS_DIR),
                 "workers": data.get("config", {}).get("num_workers", "?"),
                 "device": "GPU" if data.get("config", {}).get("num_gpus", 0) > 0 else "CPU",
                 "hardware": data.get("hardware", {}).get("cpu", "unknown"),

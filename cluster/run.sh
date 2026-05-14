@@ -8,23 +8,29 @@
 #   ./cluster/run.sh                  full pipeline (deploy + run + pull results)
 #   ./cluster/run.sh --skip-deploy    skip helm deploy, reuse running cluster
 #   ./cluster/run.sh --cleanup        tear down the cluster when done
+#   ./cluster/run.sh --tune           run Optuna HPO once, write configs/hpo_params.json, exit
 #
 
 #added iterations line on the execution here of train.py. Goal is to
 #get one of the workers to spend 10 min training. B/c 16 worjers spet 10
 #min to train. If another worker spends 10 minutes and gets 
 
+#JUST RUN THIS WITH WORKERS 4 AND 16. IT WILL POP UP AS TEMP. THEN COMAPRE TIME INTERVALS TO SEE
+#IF 16 IS GETTING BETTER RESULTS AT EARLIER TIME INTERVLAS 
+
 set -e
 
 NS="cal-poly-mpanto01"
 WORKERS=(1 2 4 8 16)
-# WORKERS=(4)
-NAME="nautilus"
-# NAME="nautilus4_100_iteration"
+# WORKERS=(4 16)
+NAME="hyper_parameter_tuning_after"
+# NAME="nautilus(temp)_2"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$SCRIPT_DIR/.."
 VALUES_FILE="$SCRIPT_DIR/values.yaml"
 TRAIN_SCRIPT="$ROOT_DIR/src/train.py"
+HPO_SCRIPT="$ROOT_DIR/src/tune_hpo.py"
+HPO_CONFIG_LOCAL="$ROOT_DIR/configs/hpo_params.json"
 RESULTS_DIR="$ROOT_DIR/results"
 
 export PATH="$HOME/.krew/bin:$PATH"
@@ -32,11 +38,13 @@ export MSYS_NO_PATHCONV=1
 
 SKIP_DEPLOY=false
 CLEANUP=false
+TUNE=false
 
 for arg in "$@"; do
     case $arg in
         --skip-deploy) SKIP_DEPLOY=true ;;
         --cleanup)     CLEANUP=true ;;
+        --tune)        TUNE=true ;;
     esac
 done
 
@@ -66,16 +74,48 @@ EXPECTED_WORKERS=16
 EXPECTED_TOTAL=$((EXPECTED_WORKERS + 1))
 TIMEOUT=600
 ELAPSED=0
-POLL_INTERVAL=15
+POLL_INTERVAL=20
 
 log "Waiting for $EXPECTED_TOTAL pods to be Running (timeout: ${TIMEOUT}s)..."
 
+# while true; do
+#     RUNNING=$(kubectl get pods --selector=ray.io/cluster=raycluster-kuberay \
+#         -n "$NS" --no-headers 2>/dev/null \
+#         | grep -c "Running" || true)
+
+#     echo "    $RUNNING / $EXPECTED_TOTAL pods running (${ELAPSED}s elapsed)"
+
+#     if [ "$RUNNING" -ge "$EXPECTED_TOTAL" ]; then
+#         log "All pods are up."
+#         break
+#     fi
+
+#     if [ "$ELAPSED" -ge "$TIMEOUT" ]; then
+#         echo "ERROR: Timed out waiting for pods. Check with:"
+#         echo "  kubectl get pods --selector=ray.io/cluster=raycluster-kuberay -n $NS"
+#         exit 1
+#     fi
+
+#     sleep "$POLL_INTERVAL"
+#     ELAPSED=$((ELAPSED + POLL_INTERVAL))
+# done
 while true; do
-    RUNNING=$(kubectl get pods --selector=ray.io/cluster=raycluster-kuberay \
-        -n "$NS" --no-headers 2>/dev/null \
-        | grep -c "Running" || true)
+    PODS=$(kubectl get pods --selector=ray.io/cluster=raycluster-kuberay \
+        -n "$NS" --no-headers 2>/dev/null)
+
+    RUNNING=$(echo "$PODS" | grep -c "Running" || true)
 
     echo "    $RUNNING / $EXPECTED_TOTAL pods running (${ELAPSED}s elapsed)"
+
+    # Fast retry image pull failures
+    BAD_PODS=$(echo "$PODS" | awk '$3 ~ /ImagePullBackOff|ErrImagePull|Init:ImagePullBackOff|Init:ErrImagePull/ {print $1}')
+
+    if [ -n "$BAD_PODS" ]; then
+        echo "Image pull failure detected. Deleting stuck pods for immediate retry:"
+        echo "$BAD_PODS"
+
+        echo "$BAD_PODS" | xargs -r kubectl delete pod -n "$NS"
+    fi
 
     if [ "$RUNNING" -ge "$EXPECTED_TOTAL" ]; then
         log "All pods are up."
@@ -109,10 +149,38 @@ log "Head pod: $HEAD"
 log "Verifying Ray cluster resources..."
 kubectl exec "$HEAD" -n "$NS" -- python -c "import ray; ray.init(); print(ray.cluster_resources())"
 
+if $TUNE; then
+    log "Running Optuna TPE + MedianPruner HPO (--tune)…"
+    mkdir -p "$(dirname "$HPO_CONFIG_LOCAL")"
+    log "Copying tune_hpo.py to head pod..."
+    (cd "$ROOT_DIR" && kubectl cp "src/tune_hpo.py" "$HEAD":/tmp/tune_hpo.py -n "$NS")
+    log "Installing HPO dependency on head pod..."
+    kubectl exec "$HEAD" -n "$NS" -- python -m pip install --no-cache-dir -q "optuna>=3.5.0"
+    log "Starting HPO (writes /tmp/hpo_params.json on head)…"
+    kubectl exec "$HEAD" -n "$NS" -- \
+        env PYTHONUNBUFFERED=1 python /tmp/tune_hpo.py --cluster --no-cuda \
+        --workers "${WORKERS[@]}" --n-trials 30 --max-iters 30 --config-path /tmp/hpo_params.json
+    log "Copying hpo_params.json from head to $HPO_CONFIG_LOCAL..."
+    (cd "$ROOT_DIR" && MSYS_NO_PATHCONV=1 kubectl cp "$HEAD":/tmp/hpo_params.json "configs/hpo_params.json" -n "$NS")
+    log "HPO finished. Config saved to configs/hpo_params.json"
+    exit 0
+fi
+
+#-n-trials 30 --max-iters 30
+
 # --- Step 5: Copy code and install deps ---
 
 log "Copying train.py to head pod..."
 (cd "$ROOT_DIR" && kubectl cp "src/train.py" "$HEAD":/tmp/train.py -n "$NS")
+
+TRAIN_CONFIG_ARGS=()
+if [ -f "$HPO_CONFIG_LOCAL" ]; then
+    log "Copying HPO config to head pod ($HPO_CONFIG_LOCAL)..."
+    (cd "$ROOT_DIR" && kubectl cp "configs/hpo_params.json" "$HEAD":/tmp/hpo_params.json -n "$NS")
+    TRAIN_CONFIG_ARGS=(--config /tmp/hpo_params.json)
+else
+    log "No local configs/hpo_params.json — training with built-in defaults (run with --tune to generate)."
+fi
 
 # Pip-only installs avoid conda’s heavy solver (RAM) on small pods. Workers run
 # one-at-a-time so the cluster is not hit with N concurrent conda/pip (OOM → 137).
@@ -156,17 +224,18 @@ kubectl exec "$HEAD" -n "$NS" -- mkdir -p /tmp/results
 for w in "${WORKERS[@]}"; do
     log "Running experiment: $w workers, 30 iterations..."
     kubectl exec "$HEAD" -n "$NS" -- \
-        env RESULTS_DIR=/tmp/results python /tmp/train.py --workers "$w" --name "$NAME" --cluster --iterations 30
+        env RESULTS_DIR=/tmp/results python /tmp/train.py --workers "$w" --name "$NAME" --cluster --iterations 5 \
+        "${TRAIN_CONFIG_ARGS[@]}"
     echo ""
 done
 
 # --- Step 7: Copy results back ---
 
 log "Copying results from head pod..."
-mkdir -p "$RESULTS_DIR"
+mkdir -p "$RESULTS_DIR/runs/$NAME"
 for w in "${WORKERS[@]}"; do
-    REMOTE="/tmp/results/${w}w_cpu_${NAME}.json"
-    LOCAL_REL="results/${w}w_cpu_${NAME}.json"
+    REMOTE="/tmp/results/runs/${NAME}/${w}w_cpu_${NAME}.json"
+    LOCAL_REL="results/runs/${NAME}/${w}w_cpu_${NAME}.json"
     (cd "$ROOT_DIR" && MSYS_NO_PATHCONV=1 kubectl cp "$HEAD":"$REMOTE" "$LOCAL_REL" -n "$NS") 2>/dev/null || \
         echo "  warning: could not copy $REMOTE"
 done
