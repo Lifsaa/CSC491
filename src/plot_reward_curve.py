@@ -1,9 +1,9 @@
 """
-Plot training / eval reward vs iteration from a results JSON file.
+Plot training / eval reward vs iteration from one or more results JSON files.
 
 Usage:
-  python src/plot_reward_curve.py <json_file>
-  python src/plot_reward_curve.py 1w_cpu_long_test.json
+  python src/plot_reward_curve.py <json_file> [<json_file> ...]
+  python src/plot_reward_curve.py 1w_cpu_long_test.json 2w_cpu_long_test.json
 
 If the path is not absolute, the script looks in results/ (or RESULTS_DIR).
 """
@@ -40,13 +40,23 @@ def resolve_json_path(name_or_path: str) -> str:
     )
 
 
+def output_path_for_index(base_output: str, total: int, idx: int, src_path: str) -> str:
+    if total == 1:
+        return base_output
+    root, ext = os.path.splitext(base_output)
+    ext = ext or ".png"
+    src_stem = os.path.splitext(os.path.basename(src_path))[0]
+    return f"{root}_{idx + 1}_{src_stem}{ext}"
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Plot reward curve from a training results JSON file."
+        description="Plot reward curve(s) from training results JSON files."
     )
     parser.add_argument(
-        "json_file",
-        help="Results JSON filename (e.g. 1w_cpu_long_test.json) or path",
+        "json_files",
+        nargs="+",
+        help="One or more result JSON filenames/paths",
     )
     parser.add_argument(
         "-o",
@@ -61,45 +71,50 @@ def main():
 
         matplotlib.use("Agg")
 
-    path = resolve_json_path(args.json_file)
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-
-    iterations = data.get("iterations")
-    if not iterations:
-        print("No 'iterations' array in JSON.", file=sys.stderr)
-        sys.exit(1)
-
-    xs = [row["iteration"] for row in iterations]
-    rewards = [row.get("reward") for row in iterations]
-    eval_rewards = [row.get("eval_reward") for row in iterations]
-
     import matplotlib.pyplot as plt
 
-    config = data.get("config") or {}
-    title_parts = [
-        config.get("algorithm", ""),
-        config.get("environment", ""),
-    ]
-    if config.get("num_workers") is not None:
-        title_parts.append(f"{config['num_workers']} workers")
-    title = " — ".join(p for p in title_parts if p) or os.path.basename(path)
+    resolved_paths = [resolve_json_path(name) for name in args.json_files]
 
-    plt.figure(figsize=(10, 5))
-    plt.plot(xs, rewards, label="episode_return_mean (train)", alpha=0.85)
-    if any(v is not None for v in eval_rewards):
-        plt.plot(xs, eval_rewards, label="eval_reward", alpha=0.85)
-    plt.xlabel("Iteration")
-    plt.ylabel("Reward")
-    plt.title(title)
-    plt.legend()
-    plt.grid(True, alpha=0.3)
-    plt.tight_layout()
+    for idx, path in enumerate(resolved_paths):
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
 
-    if args.output:
-        plt.savefig(args.output, dpi=150)
-        print(f"Saved {args.output}")
-    else:
+        iterations = data.get("iterations")
+        if not iterations:
+            print(f"No 'iterations' array in JSON: {path}", file=sys.stderr)
+            sys.exit(1)
+
+        xs = [row["iteration"] for row in iterations]
+        rewards = [row.get("reward") for row in iterations]
+        eval_rewards = [row.get("eval_reward") for row in iterations]
+
+        config = data.get("config") or {}
+        title_parts = [
+            config.get("algorithm", ""),
+            config.get("environment", ""),
+        ]
+        if config.get("num_workers") is not None:
+            title_parts.append(f"{config['num_workers']} workers")
+        title = " — ".join(p for p in title_parts if p) or os.path.basename(path)
+
+        fig = plt.figure(figsize=(10, 5))
+        fig.canvas.manager.set_window_title(os.path.basename(path))
+        plt.plot(xs, rewards, label="episode_return_mean (train)", alpha=0.85)
+        if any(v is not None for v in eval_rewards):
+            plt.plot(xs, eval_rewards, label="eval_reward", alpha=0.85)
+        plt.xlabel("Iteration")
+        plt.ylabel("Reward")
+        plt.title(title)
+        plt.legend()
+        plt.grid(True, alpha=0.3)
+        plt.tight_layout()
+
+        if args.output:
+            out_path = output_path_for_index(args.output, len(resolved_paths), idx, path)
+            plt.savefig(out_path, dpi=150)
+            print(f"Saved {out_path}")
+
+    if not args.output:
         plt.show()
 
 

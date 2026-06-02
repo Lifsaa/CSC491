@@ -22,9 +22,10 @@ set -e
 
 NS="cal-poly-mpanto01"
 WORKERS=(1 2 4 8 16)
+# WORKERS=(16)
 # WORKERS=(4 16)
-NAME="hyper_parameter_tuning_after"
-# NAME="nautilus(temp)_2"
+# NAME="hyper_parameter_tuning_after"
+NAME="long_test(5)"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$SCRIPT_DIR/.."
 VALUES_FILE="$SCRIPT_DIR/values.yaml"
@@ -224,7 +225,7 @@ kubectl exec "$HEAD" -n "$NS" -- mkdir -p /tmp/results
 for w in "${WORKERS[@]}"; do
     log "Running experiment: $w workers, 30 iterations..."
     kubectl exec "$HEAD" -n "$NS" -- \
-        env RESULTS_DIR=/tmp/results python /tmp/train.py --workers "$w" --name "$NAME" --cluster --iterations 5 \
+        env RESULTS_DIR=/tmp/results python /tmp/train.py --workers "$w" --name "$NAME" --cluster --iterations 200 \
         "${TRAIN_CONFIG_ARGS[@]}"
     echo ""
 done
