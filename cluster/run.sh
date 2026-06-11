@@ -9,6 +9,7 @@
 #   ./cluster/run.sh --skip-deploy    skip helm deploy, reuse running cluster
 #   ./cluster/run.sh --cleanup        tear down the cluster when done
 #   ./cluster/run.sh --tune           run Optuna HPO once, write configs/hpo_params.json, exit
+#   ./cluster/run.sh --compare        matched baseline vs tuned runs (see COMPARE_* vars below)
 #
 
 #added iterations line on the execution here of train.py. Goal is to
@@ -40,12 +41,18 @@ export MSYS_NO_PATHCONV=1
 SKIP_DEPLOY=false
 CLEANUP=false
 TUNE=false
+COMPARE=false
+
+# --compare settings (override via env if needed)
+COMPARE_ITERATIONS="${COMPARE_ITERATIONS:-30}"
+COMPARE_REPEATS="${COMPARE_REPEATS:-1}"
 
 for arg in "$@"; do
     case $arg in
         --skip-deploy) SKIP_DEPLOY=true ;;
         --cleanup)     CLEANUP=true ;;
         --tune)        TUNE=true ;;
+        --compare)     COMPARE=true ;;
     esac
 done
 
@@ -222,30 +229,77 @@ kubectl exec "$HEAD" -n "$NS" -- mkdir -p /tmp/results
 
 # --- Step 6: Run experiments ---
 
-for w in "${WORKERS[@]}"; do
-    log "Running experiment: $w workers, 30 iterations..."
-    kubectl exec "$HEAD" -n "$NS" -- \
-        env RESULTS_DIR=/tmp/results python /tmp/train.py --workers "$w" --name "$NAME" --cluster --iterations 200 \
-        "${TRAIN_CONFIG_ARGS[@]}"
+if $COMPARE; then
+    if [ ! -f "$HPO_CONFIG_LOCAL" ]; then
+        echo "ERROR: --compare requires configs/hpo_params.json (run with --tune first)."
+        exit 1
+    fi
+
+    log "Compare mode: ${COMPARE_ITERATIONS} iterations, ${COMPARE_REPEATS} repeat(s) per arm"
+    log "Copying HPO config to head pod ($HPO_CONFIG_LOCAL)..."
+    (cd "$ROOT_DIR" && kubectl cp "configs/hpo_params.json" "$HEAD":/tmp/hpo_params.json -n "$NS")
+
+    COMPARE_RUN_NAMES=()
+    for r in $(seq 1 "$COMPARE_REPEATS"); do
+        BASELINE_NAME="hpo_cmp_baseline_r${r}"
+        TUNED_NAME="hpo_cmp_tuned_r${r}"
+        COMPARE_RUN_NAMES+=("$BASELINE_NAME" "$TUNED_NAME")
+
+        for w in "${WORKERS[@]}"; do
+            log "Compare [repeat $r]: $w workers, baseline (default params)..."
+            kubectl exec "$HEAD" -n "$NS" -- \
+                env RESULTS_DIR=/tmp/results python /tmp/train.py --workers "$w" --name "$BASELINE_NAME" --cluster \
+                --iterations "$COMPARE_ITERATIONS"
+            echo ""
+
+            log "Compare [repeat $r]: $w workers, tuned (HPO config)..."
+            kubectl exec "$HEAD" -n "$NS" -- \
+                env RESULTS_DIR=/tmp/results python /tmp/train.py --workers "$w" --name "$TUNED_NAME" --cluster \
+                --iterations "$COMPARE_ITERATIONS" --config /tmp/hpo_params.json
+            echo ""
+        done
+    done
+
+    log "Copying compare results from head pod..."
+    for run_name in "${COMPARE_RUN_NAMES[@]}"; do
+        mkdir -p "$RESULTS_DIR/runs/$run_name"
+        for w in "${WORKERS[@]}"; do
+            REMOTE="/tmp/results/runs/${run_name}/${w}w_cpu_${run_name}.json"
+            LOCAL_REL="results/runs/${run_name}/${w}w_cpu_${run_name}.json"
+            (cd "$ROOT_DIR" && MSYS_NO_PATHCONV=1 kubectl cp "$HEAD":"$REMOTE" "$LOCAL_REL" -n "$NS") 2>/dev/null || \
+                echo "  warning: could not copy $REMOTE"
+        done
+    done
+
+    log "HPO comparison summary:"
     echo ""
-done
+    (cd "$ROOT_DIR" && python src/compare_hpo.py)
+else
+    for w in "${WORKERS[@]}"; do
+        log "Running experiment: $w workers, 30 iterations..."
+        kubectl exec "$HEAD" -n "$NS" -- \
+            env RESULTS_DIR=/tmp/results python /tmp/train.py --workers "$w" --name "$NAME" --cluster --iterations 200 \
+            "${TRAIN_CONFIG_ARGS[@]}"
+        echo ""
+    done
 
-# --- Step 7: Copy results back ---
+    # --- Step 7: Copy results back ---
 
-log "Copying results from head pod..."
-mkdir -p "$RESULTS_DIR/runs/$NAME"
-for w in "${WORKERS[@]}"; do
-    REMOTE="/tmp/results/runs/${NAME}/${w}w_cpu_${NAME}.json"
-    LOCAL_REL="results/runs/${NAME}/${w}w_cpu_${NAME}.json"
-    (cd "$ROOT_DIR" && MSYS_NO_PATHCONV=1 kubectl cp "$HEAD":"$REMOTE" "$LOCAL_REL" -n "$NS") 2>/dev/null || \
-        echo "  warning: could not copy $REMOTE"
-done
+    log "Copying results from head pod..."
+    mkdir -p "$RESULTS_DIR/runs/$NAME"
+    for w in "${WORKERS[@]}"; do
+        REMOTE="/tmp/results/runs/${NAME}/${w}w_cpu_${NAME}.json"
+        LOCAL_REL="results/runs/${NAME}/${w}w_cpu_${NAME}.json"
+        (cd "$ROOT_DIR" && MSYS_NO_PATHCONV=1 kubectl cp "$HEAD":"$REMOTE" "$LOCAL_REL" -n "$NS") 2>/dev/null || \
+            echo "  warning: could not copy $REMOTE"
+    done
 
-# --- Step 8: Show comparison ---
+    # --- Step 8: Show comparison ---
 
-log "Results summary:"
-echo ""
-(cd "$ROOT_DIR" && python src/compare.py)
+    log "Results summary:"
+    echo ""
+    (cd "$ROOT_DIR" && python src/compare.py)
+fi
 
 echo ""
 log "All done. Results saved to $RESULTS_DIR/"
