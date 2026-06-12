@@ -32,6 +32,65 @@ SUCCESS_THRESHOLD = 200  # reward > 200 = successful landing
 RESULTS_DIR = os.environ.get("RESULTS_DIR",
               os.path.join(os.path.dirname(__file__), "..", "results"))
 
+# Defaults when no --config or missing entry for this worker count
+DEFAULT_PPO_HPARAMS = {
+    "lr": 3e-4,
+    "gamma": 0.999,
+    "lambda_": 0.98,
+    "clip_param": 0.2,
+    "entropy_coeff": 0.01,
+    "num_epochs": 20,
+    "fcnet_hiddens": [256, 256],
+    "fcnet_activation": "tanh",
+}
+
+
+def load_ppo_hparams_from_config(config_path, num_workers):
+    """
+    Load per-worker PPO hyperparameters from configs/hpo_params.json (or custom path).
+    Expects top-level 'by_workers' dict keyed by str(worker_count).
+    """
+    if not config_path:
+        return dict(DEFAULT_PPO_HPARAMS)
+
+    path = config_path
+    if not os.path.isabs(path):
+        root = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
+        path = os.path.normpath(os.path.join(root, path))
+
+    if not os.path.isfile(path):
+        print(f"Warning: config file not found at {path}, using built-in defaults.\n")
+        return dict(DEFAULT_PPO_HPARAMS)
+
+    with open(path, "r") as f:
+        data = json.load(f)
+
+    by_workers = data.get("by_workers") or {}
+    key = str(num_workers)
+    entry = by_workers.get(key)
+    if entry is None:
+        print(
+            f"Warning: no by_workers['{key}'] in {path}, using built-in defaults.\n"
+        )
+        return dict(DEFAULT_PPO_HPARAMS)
+
+    out = dict(DEFAULT_PPO_HPARAMS)
+    for k in (
+        "lr",
+        "gamma",
+        "lambda_",
+        "clip_param",
+        "entropy_coeff",
+        "num_epochs",
+        "fcnet_hiddens",
+        "fcnet_activation",
+    ):
+        if k in entry and entry[k] is not None:
+            out[k] = entry[k]
+    # Do not copy tuning metadata into training dict
+    out.pop("best_eval_reward", None)
+    return out
+
 
 def get_hardware_info(use_cuda):
     """Grab whatever hardware info we can. Saved in the JSON so results are self-documenting."""
@@ -56,11 +115,12 @@ def get_hardware_info(use_cuda):
 def pick_output_path(workers, use_cuda, name):
     """
     Name the output file so everyone's results coexist.
-    Pattern: {workers}w_{gpu|cpu}_{name}.json
+    Pattern: results/runs/{name}/{workers}w_{gpu|cpu}_{name}.json
     """
-    os.makedirs(RESULTS_DIR, exist_ok=True)
+    run_dir = os.path.join(RESULTS_DIR, "runs", name)
+    os.makedirs(run_dir, exist_ok=True)
     device_tag = "gpu" if use_cuda else "cpu"
-    return os.path.join(RESULTS_DIR, f"{workers}w_{device_tag}_{name}.json")
+    return os.path.join(run_dir, f"{workers}w_{device_tag}_{name}.json")
 
 
 def extract_metrics(result):
@@ -84,7 +144,15 @@ def extract_metrics(result):
     )
     timesteps = result.get("num_env_steps_sampled") or 0
 
-    return reward, episode_len, episodes, timesteps
+    evaluation = result.get("evaluation") or {}
+    evaluation_env_runners = evaluation.get("env_runners") or {}
+    eval_reward = (
+        evaluation_env_runners.get("episode_return_mean")
+        or evaluation.get("episode_reward_mean")
+        or reward
+    )
+
+    return reward, episode_len, episodes, timesteps, eval_reward
 
 
 def main():
@@ -99,12 +167,20 @@ def main():
                         help="force CPU even if GPU is available")
     parser.add_argument("--cluster", action="store_true",
                         help="connect to existing Ray cluster (for Nautilus)")
+    parser.add_argument(
+        "--config",
+        type=str,
+        default=None,
+        help="JSON from HPO (by_workers); e.g. configs/hpo_params.json",
+    )
     args = parser.parse_args()
 
     num_workers = args.workers
     num_iterations = args.iterations
     use_cuda = CUDA_AVAILABLE and not args.no_cuda
     num_gpus = 1 if use_cuda else 0
+
+    ppo_hparams = load_ppo_hparams_from_config(args.config, num_workers)
 
     # figure out where to save before we start
     output_file = pick_output_path(num_workers, use_cuda, args.name)
@@ -115,6 +191,8 @@ def main():
     print(f"Iterations:   {num_iterations}")
     print(f"Device:       {'GPU (' + GPU_NAME + ')' if use_cuda else 'CPU'}")
     print(f"Output:       {output_file}")
+    if args.config:
+        print(f"HPO config:   {args.config} (workers={num_workers})")
     print("-" * 50)
 
     if args.cluster:
@@ -122,10 +200,35 @@ def main():
     else:
         ray.init()
 
+    train_batch_size=max(4000, 1000 * num_workers) #ensures we use all data collected
+    minibatch_size=min(train_batch_size, 256 * num_workers) #splits to n small batches. higher n increases noise and improves generalization. lower n is more stable
+
+
     config = (
         PPOConfig()
         .environment(ENVIRONMENT)
-        .env_runners(num_env_runners=num_workers)
+        .env_runners(num_env_runners=num_workers,
+                    rollout_fragment_length=200)
+        
+        .training(
+            train_batch_size=train_batch_size, #ensures we use all data collected
+            minibatch_size=minibatch_size, #splits to n small batches. higher n increases noise and improves generalization. lower n is more stable
+            num_epochs=int(ppo_hparams["num_epochs"]),
+            lr=float(ppo_hparams["lr"]),
+            gamma=float(ppo_hparams["gamma"]),
+            lambda_=float(ppo_hparams["lambda_"]),
+            clip_param=float(ppo_hparams["clip_param"]),
+            entropy_coeff=float(ppo_hparams["entropy_coeff"]),
+        )
+        .rl_module(model_config_dict={
+            "fcnet_hiddens": list(ppo_hparams["fcnet_hiddens"]),
+            "fcnet_activation": str(ppo_hparams.get("fcnet_activation", "tanh")),
+        })
+
+        .evaluation(evaluation_interval=5,
+            evaluation_num_env_runners=1,
+            evaluation_duration=10,
+            evaluation_config={"explore": False})
         .framework("torch")
         .resources(num_gpus=num_gpus)
     )
@@ -144,7 +247,7 @@ def main():
         result = algo.train()
         iter_time = time.time() - iter_start
 
-        reward, ep_len, episodes, timesteps = extract_metrics(result)
+        reward, ep_len, episodes, timesteps, eval_reward = extract_metrics(result)
 
         is_successful = bool(reward >= SUCCESS_THRESHOLD)
         if is_successful:
@@ -158,6 +261,7 @@ def main():
             "timesteps": int(timesteps),
             "iter_time_sec": round(iter_time, 1),
             "success": is_successful,
+            "eval_reward": eval_reward,
         })
 
         mark = "+" if is_successful else " "
@@ -178,6 +282,17 @@ def main():
             "num_workers": num_workers,
             "num_iterations": num_iterations,
             "num_gpus": num_gpus,
+            "hpo_config_path": args.config,
+            "ppo_hyperparameters": {
+                "lr": float(ppo_hparams["lr"]),
+                "gamma": float(ppo_hparams["gamma"]),
+                "lambda_": float(ppo_hparams["lambda_"]),
+                "clip_param": float(ppo_hparams["clip_param"]),
+                "entropy_coeff": float(ppo_hparams["entropy_coeff"]),
+                "num_epochs": int(ppo_hparams["num_epochs"]),
+                "fcnet_hiddens": list(ppo_hparams["fcnet_hiddens"]),
+                "fcnet_activation": str(ppo_hparams.get("fcnet_activation", "tanh")),
+            },
         },
         "summary": {
             "total_time_min": round(total_time / 60, 2),
@@ -208,3 +323,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+

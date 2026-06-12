@@ -13,7 +13,10 @@ COLORS = {1: "#2563eb", 2: "#7c3aed", 4: "#059669", 8: "#d97706", 16: "#dc2626"}
 
 
 def load_nautilus(workers):
-    path = os.path.join(RESULTS_DIR, f"{workers}w_cpu_nautilus.json")
+    # path = os.path.join(RESULTS_DIR, f"{workers}w_cpu_nautilus.json")
+    path = os.path.join(
+        RESULTS_DIR, "runs", "long_test(3)", f"{workers}w_cpu_long_test(3).json"
+    )
     with open(path) as f:
         return json.load(f)
 

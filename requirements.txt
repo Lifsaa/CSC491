@@ -10,6 +10,11 @@ box2d==2.3.10
 
 # Visualization & logging
 tensorboard>=2.20.0
+matplotlib>=3.8.0
 
 # ML framework (RLlib will use this)
 torch>=2.0.0
+
+# Ray Tune HPO (Bayesian-style search via Optuna TPE; ASHA uses Tune built-ins)
+optuna>=3.5.0
+scikit-optimize>=0.9.0

@@ -1,0 +1,342 @@
+{
+  "hardware": {
+    "os": "Linux 6.8.0-124-generic",
+    "cpu": "x86_64",
+    "cpu_cores": 80,
+    "ram_gb": 376.5,
+    "python": "3.9.22",
+    "cuda_available": false,
+    "using_cuda": false
+  },
+  "config": {
+    "environment": "LunarLander-v3",
+    "algorithm": "PPO",
+    "num_workers": 8,
+    "num_iterations": 30,
+    "num_gpus": 0,
+    "hpo_config_path": "/tmp/hpo_params.json",
+    "ppo_hyperparameters": {
+      "lr": 0.000906226347126195,
+      "gamma": 0.9891587696466194,
+      "lambda_": 0.9461479362252931,
+      "clip_param": 0.2561058352572911,
+      "entropy_coeff": 0.00022637229697395497,
+      "num_epochs": 20,
+      "fcnet_hiddens": [
+        128,
+        128
+      ],
+      "fcnet_activation": "tanh"
+    }
+  },
+  "summary": {
+    "total_time_min": 2.99,
+    "final_reward": 80.69,
+    "best_reward": 122.05,
+    "avg_reward": -4.39,
+    "avg_episode_len": 510.6,
+    "success_rate_pct": 0.0
+  },
+  "iterations": [
+    {
+      "iteration": 1,
+      "reward": -171.84,
+      "episode_len": 88.0,
+      "episodes": 84,
+      "timesteps": 0,
+      "iter_time_sec": 4.8,
+      "success": false,
+      "eval_reward": -171.83767913328361
+    },
+    {
+      "iteration": 2,
+      "reward": -151.83,
+      "episode_len": 101.2,
+      "episodes": 80,
+      "timesteps": 0,
+      "iter_time_sec": 4.8,
+      "success": false,
+      "eval_reward": -151.83399803935572
+    },
+    {
+      "iteration": 3,
+      "reward": -129.94,
+      "episode_len": 95.3,
+      "episodes": 83,
+      "timesteps": 0,
+      "iter_time_sec": 4.8,
+      "success": false,
+      "eval_reward": -129.9437644821176
+    },
+    {
+      "iteration": 4,
+      "reward": -107.55,
+      "episode_len": 102.4,
+      "episodes": 80,
+      "timesteps": 0,
+      "iter_time_sec": 4.9,
+      "success": false,
+      "eval_reward": -107.55199000647882
+    },
+    {
+      "iteration": 5,
+      "reward": -144.52,
+      "episode_len": 104.8,
+      "episodes": 63,
+      "timesteps": 0,
+      "iter_time_sec": 8.4,
+      "success": false,
+      "eval_reward": -230.56876882954253
+    },
+    {
+      "iteration": 6,
+      "reward": -60.7,
+      "episode_len": 135.5,
+      "episodes": 59,
+      "timesteps": 0,
+      "iter_time_sec": 5.4,
+      "success": false,
+      "eval_reward": -230.56876882954253
+    },
+    {
+      "iteration": 7,
+      "reward": -82.41,
+      "episode_len": 143.3,
+      "episodes": 65,
+      "timesteps": 0,
+      "iter_time_sec": 4.9,
+      "success": false,
+      "eval_reward": -230.56876882954253
+    },
+    {
+      "iteration": 8,
+      "reward": -48.14,
+      "episode_len": 141.7,
+      "episodes": 54,
+      "timesteps": 0,
+      "iter_time_sec": 4.9,
+      "success": false,
+      "eval_reward": -230.56876882954253
+    },
+    {
+      "iteration": 9,
+      "reward": -65.59,
+      "episode_len": 201.8,
+      "episodes": 35,
+      "timesteps": 0,
+      "iter_time_sec": 4.8,
+      "success": false,
+      "eval_reward": -230.56876882954253
+    },
+    {
+      "iteration": 10,
+      "reward": -12.85,
+      "episode_len": 217.2,
+      "episodes": 31,
+      "timesteps": 0,
+      "iter_time_sec": 10.0,
+      "success": false,
+      "eval_reward": -264.88911834318503
+    },
+    {
+      "iteration": 11,
+      "reward": -47.07,
+      "episode_len": 283.3,
+      "episodes": 26,
+      "timesteps": 0,
+      "iter_time_sec": 4.8,
+      "success": false,
+      "eval_reward": -264.88911834318503
+    },
+    {
+      "iteration": 12,
+      "reward": -22.14,
+      "episode_len": 439.1,
+      "episodes": 10,
+      "timesteps": 0,
+      "iter_time_sec": 4.7,
+      "success": false,
+      "eval_reward": -264.88911834318503
+    },
+    {
+      "iteration": 13,
+      "reward": 7.28,
+      "episode_len": 699.3,
+      "episodes": 11,
+      "timesteps": 0,
+      "iter_time_sec": 4.8,
+      "success": false,
+      "eval_reward": -264.88911834318503
+    },
+    {
+      "iteration": 14,
+      "reward": 52.88,
+      "episode_len": 732.2,
+      "episodes": 12,
+      "timesteps": 0,
+      "iter_time_sec": 4.6,
+      "success": false,
+      "eval_reward": -264.88911834318503
+    },
+    {
+      "iteration": 15,
+      "reward": 34.61,
+      "episode_len": 723.0,
+      "episodes": 14,
+      "timesteps": 0,
+      "iter_time_sec": 10.9,
+      "success": false,
+      "eval_reward": -252.88538731440997
+    },
+    {
+      "iteration": 16,
+      "reward": -59.86,
+      "episode_len": 561.3,
+      "episodes": 14,
+      "timesteps": 0,
+      "iter_time_sec": 5.1,
+      "success": false,
+      "eval_reward": -252.88538731440997
+    },
+    {
+      "iteration": 17,
+      "reward": 4.63,
+      "episode_len": 521.4,
+      "episodes": 11,
+      "timesteps": 0,
+      "iter_time_sec": 4.8,
+      "success": false,
+      "eval_reward": -252.88538731440997
+    },
+    {
+      "iteration": 18,
+      "reward": 30.03,
+      "episode_len": 613.9,
+      "episodes": 12,
+      "timesteps": 0,
+      "iter_time_sec": 4.9,
+      "success": false,
+      "eval_reward": -252.88538731440997
+    },
+    {
+      "iteration": 19,
+      "reward": 30.69,
+      "episode_len": 646.9,
+      "episodes": 11,
+      "timesteps": 0,
+      "iter_time_sec": 4.7,
+      "success": false,
+      "eval_reward": -252.88538731440997
+    },
+    {
+      "iteration": 20,
+      "reward": 45.52,
+      "episode_len": 672.5,
+      "episodes": 13,
+      "timesteps": 0,
+      "iter_time_sec": 10.9,
+      "success": false,
+      "eval_reward": -230.56196560492288
+    },
+    {
+      "iteration": 21,
+      "reward": 39.27,
+      "episode_len": 638.7,
+      "episodes": 12,
+      "timesteps": 0,
+      "iter_time_sec": 4.9,
+      "success": false,
+      "eval_reward": -230.56196560492288
+    },
+    {
+      "iteration": 22,
+      "reward": 63.61,
+      "episode_len": 800.2,
+      "episodes": 10,
+      "timesteps": 0,
+      "iter_time_sec": 4.8,
+      "success": false,
+      "eval_reward": -230.56196560492288
+    },
+    {
+      "iteration": 23,
+      "reward": 81.06,
+      "episode_len": 740.6,
+      "episodes": 9,
+      "timesteps": 0,
+      "iter_time_sec": 6.7,
+      "success": false,
+      "eval_reward": -230.56196560492288
+    },
+    {
+      "iteration": 24,
+      "reward": 56.44,
+      "episode_len": 721.0,
+      "episodes": 10,
+      "timesteps": 0,
+      "iter_time_sec": 5.2,
+      "success": false,
+      "eval_reward": -230.56196560492288
+    },
+    {
+      "iteration": 25,
+      "reward": 60.71,
+      "episode_len": 881.6,
+      "episodes": 9,
+      "timesteps": 0,
+      "iter_time_sec": 10.7,
+      "success": false,
+      "eval_reward": -159.83917994520144
+    },
+    {
+      "iteration": 26,
+      "reward": 87.07,
+      "episode_len": 921.8,
+      "episodes": 8,
+      "timesteps": 0,
+      "iter_time_sec": 4.7,
+      "success": false,
+      "eval_reward": -159.83917994520144
+    },
+    {
+      "iteration": 27,
+      "reward": 86.38,
+      "episode_len": 926.1,
+      "episodes": 9,
+      "timesteps": 0,
+      "iter_time_sec": 4.7,
+      "success": false,
+      "eval_reward": -159.83917994520144
+    },
+    {
+      "iteration": 28,
+      "reward": 89.84,
+      "episode_len": 886.4,
+      "episodes": 8,
+      "timesteps": 0,
+      "iter_time_sec": 4.9,
+      "success": false,
+      "eval_reward": -159.83917994520144
+    },
+    {
+      "iteration": 29,
+      "reward": 122.05,
+      "episode_len": 798.1,
+      "episodes": 11,
+      "timesteps": 0,
+      "iter_time_sec": 5.1,
+      "success": false,
+      "eval_reward": -159.83917994520144
+    },
+    {
+      "iteration": 30,
+      "reward": 80.69,
+      "episode_len": 779.2,
+      "episodes": 10,
+      "timesteps": 0,
+      "iter_time_sec": 10.1,
+      "success": false,
+      "eval_reward": -90.92785563240469
+    }
+  ]
+}
