@@ -15,7 +15,7 @@
 | Member | Primary contributions |
 |--------|----------------------|
 | **Salif Sanogo** | Local baseline experiments, early pipeline validation, cross-platform testing |
-| **Thomas Hagos** | Hyperparameter optimization (Optuna/ASHA), custom Docker image, cluster experiment generations (`nautilus3`–`nautilus5`, `long_test`), HPO comparison tooling (`compare_hpo.py`, `--compare` mode in `cluster/run.sh`) |
+| **Thomas Hagos** | Hyperparameter optimization (Optuna/ASHA), custom Docker image, cluster experiment generations (`nautilus3`–`nautilus5`, `long_test`), HPO comparison pipeline (`--compare` mode, `compare_hpo.py`, `plot_hpo_comparison.py`, `analyze_hpo_cmp_report.py`), written analysis (`docs/hpo_cmp_analysis.md` + 12 figures) |
 | **Kyle Wong** | Distribution profile framework (`baseline` / `scaled` / `hpo`), controlled experiment matrix, multi-seed reproducibility runs, Windows/Nautilus cluster setup, analysis pipeline (`compare_matrix.py`, `run_solo_pipeline.ps1`) |
 
 ---
@@ -26,7 +26,7 @@ Reinforcement learning (RL) training is computationally expensive, and distribut
 
 In Quarter 1, we built an automated training pipeline on Nautilus and measured scaling from 1 to 16 workers with RLlib defaults. We observed modest wall-clock speedups (~25%) consistent with Amdahl's Law, but also high variance in learning quality and cases where cluster runs underperformed local training. In Quarter 2, we formalized three **distribution profiles**—`baseline` (Q1-style defaults), `scaled` (worker-proportional batch sizing), and `hpo` (scaled batches plus per-worker hyperparameters from Optuna tuning)—and ran a controlled matrix at 4 and 16 workers on local hardware and Nautilus. We further validated the HPO configuration with three fixed random seeds at 200 training iterations.
 
-Our results show that distribution method matters more than worker count alone. At 30 iterations on Nautilus, baseline and scaled profiles fail to solve the environment (best rewards under 65). With the HPO profile at 200 iterations and 16 workers, the agent consistently achieves best rewards above 237 and solves the environment (reward ≥ 200) between iterations 29 and 47 across seeds. The same HPO hyperparameters perform poorly at 4 workers, demonstrating that scaling RL requires coordinating batch size, rollout length, and optimization hyperparameters—not merely adding compute. We deliver a reproducible, version-controlled pipeline, structured JSON results with hardware metadata, and analysis tooling that future researchers can extend to heavier environments where parallel collection should dominate iteration time.
+Our results show that distribution method matters more than worker count alone. At 30 iterations on Nautilus, baseline and scaled profiles fail to solve the environment (best rewards under 65). With the HPO profile at 200 iterations and 16 workers, the agent consistently achieves best rewards above 237 and solves the environment (reward ≥ 200) between iterations 29 and 47 across seeds. Thomas's independent HPO comparison study (three repeats per arm, workers 1–16) corroborates this: tuned hyperparameters yield +99% best-reward improvement over defaults at 16 workers but hurt performance at 1–2 workers. Of four Q1 future-work goals, we addressed larger batches (up to 16k timesteps) and multi-seed/repeat validation; heavier environments and GPU comparison remain open. The same HPO hyperparameters perform poorly at 4 workers, demonstrating that scaling RL requires coordinating batch size, rollout length, and optimization hyperparameters—not merely adding compute.
 
 ---
 
@@ -72,7 +72,7 @@ Quarter 2 introduced a reproducible framework for comparing distribution strateg
 4. **Multi-seed validation** (seeds 0, 1, 2) on Nautilus for the HPO profile at 200 iterations.
 5. **Analysis tooling** (`compare_matrix.py`, `run_solo_pipeline.ps1`, `plot_scaling.py`) producing tables and charts from structured JSON results.
 
-Thomas independently added a complementary `--compare` mode in `cluster/run.sh` and `compare_hpo.py`, running paired default-vs-tuned sweeps across workers 1–16 at 30 iterations. We reference those results as supporting evidence.
+Thomas added a parallel validation track: `--compare` mode in `cluster/run.sh` runs matched baseline-vs-tuned sweeps across workers 1–16 at 30 iterations (three independent repeats per arm), with automated aggregation in `compare_hpo.py` and a full written report in `docs/hpo_cmp_analysis.md`. His analysis confirms that HPO tuning benefits emerge at 8+ workers and become decisive at 16 workers—complementing our three-profile matrix with broader worker coverage and run-level statistics (mean ± std, coefficient of variation).
 
 ### 1.5 Report Organization
 
@@ -111,8 +111,8 @@ Our project applies these ideas empirically: we treat batch scaling and hyperpar
 | Q1 `nautilus` | 1–16 | 30 | RLlib defaults | ~25% speedup; high reward variance |
 | `nautilus3`–`nautilus4` | 1–16 | 30 | Scaled batch iterations | Learning still unstable without HPO |
 | `long_test(5)` (Thomas) | 1–16 | 200 | HPO-tuned per worker | 16w best reward +259; solved reliably |
-| `hpo_cmp_*` (Thomas) | 1–16 | 30 | Paired default vs tuned | Tuned 16w reaches +209 in 30 iter |
-| **`kyle_*` matrix (Kyle)** | 4, 16 | 30 / 200 | Three profiles, seeds | Formal baseline vs scaled vs hpo comparison |
+| `hpo_cmp_*` (Thomas) | 1–16 | 30 | Paired default vs tuned, 3 repeats | 16w tuned: best 198.3 ± 12.9, final 189.1 ± 10.5 |
+| **`kyle_*` matrix (Kyle)** | 4, 16 | 30 / 200 | Three profiles, seeds 0–2 | Formal baseline vs scaled vs hpo comparison |
 
 ---
 
@@ -139,7 +139,10 @@ CSC491/
 ├── src/train.py              Training entry point (--profile, --workers, --seed)
 ├── src/compare_matrix.py     4w vs 16w comparison per run folder
 ├── src/compare_hpo.py        Baseline vs tuned aggregation (Thomas)
+├── src/analyze_hpo_cmp_report.py  HPO compare report + figure generator (Thomas)
+├── src/plot_hpo_comparison.py     HPO comparison charts (Thomas)
 ├── src/plot_scaling.py       Time and reward charts
+├── docs/hpo_cmp_analysis.md  Thomas's written HPO comparison analysis
 ├── configs/hpo_params.json   Frozen per-worker HPO results
 ├── cluster/run.sh            Deploy, train, collect results (--compare, --tune)
 ├── scripts/run_solo_pipeline.ps1   End-to-end local → Nautilus → seeds → analyze
@@ -178,6 +181,18 @@ Each result JSON records hardware metadata (OS, CPU, RAM, Python version), full 
 
 **Evaluation:** We compare profiles at matched worker counts (4 vs 16) rather than only comparing across the full 1–16 sweep, prioritizing controlled comparison over breadth. Q1 sweep data and Thomas's `hpo_cmp` runs provide supplementary coverage of intermediate worker counts.
 
+**Thomas's HPO comparison protocol** (parallel track on `hpo_results_tracker`):
+
+| Setting | Value |
+|---------|-------|
+| Mode | `./cluster/run.sh --compare` |
+| Workers | 1, 2, 4, 8, 16 |
+| Iterations | 30 (configurable via `COMPARE_ITERATIONS`) |
+| Repeats | 3 per arm (`COMPARE_REPEATS=3`) |
+| Baseline arm | Default PPO hyperparameters, scaled batch |
+| Tuned arm | `configs/hpo_params.json`, scaled batch |
+| Analysis | `compare_hpo.py`, `analyze_hpo_cmp_report.py` → `docs/hpo_cmp_analysis.md` |
+
 ### 3.5 Engineering Challenges
 
 Several issues arose during implementation:
@@ -191,39 +206,10 @@ Several issues arose during implementation:
 
 ## 4. Ethical Implications
 
-### 4.1 Stakeholders
-
-This project affects several stakeholder groups:
-
-- **The team** bears responsibility for correct implementation and honest reporting.
-- **Dr. Pantoja and Cal Poly** evaluate the work under academic integrity standards.
-- **NRP Nautilus users** share cluster resources; our overnight runs consumed CPU across 17 pods for several hours.
-- **The broader RL community** may reference our open pipeline and findings.
-
-### 4.2 Resource Use and Justice
-
-Nautilus is a shared national resource. Running distributed RL experiments—especially 200-iteration HPO sweeps and multi-seed replications—consumes compute that other researchers could use. We mitigated impact by reusing existing cluster deployments (`--skip-deploy`), tearing down resources when finished (`--cleanup`), and avoiding unnecessary re-runs through JSON-based skip logic in `run_solo_pipeline.ps1`.
-
-Access to Nautilus requires institutional affiliation and faculty sponsorship, which creates an equity barrier: students without cluster access cannot easily replicate distributed portions of this work. We document setup in `cluster/SETUP.md` to lower the barrier for future Cal Poly students.
-
-### 4.3 Safety and Downstream Use
-
-LunarLander is a simulation. We do not deploy trained policies to physical systems. The ethical risk of policy misuse is minimal in this specific project. However, distributed RL infrastructure in general enables training agents for high-stakes domains (autonomous vehicles, robotics, recommendation systems). Practitioners have a professional responsibility to validate policies before deployment and to consider who benefits or is harmed by automated decision-making.
-
-### 4.4 Reproducibility and Transparency
-
-We report failures (Windows hang, seed API error, weak 4-worker HPO results) alongside successes. Structured JSON logs and version-controlled scripts support reproducibility. Multi-seed runs address RL stochasticity rather than cherry-picking a single lucky run.
-
-### 4.5 Professional Responsibilities
-
-As computing professionals, we are responsible for:
-
-- Not monopolizing shared cluster resources beyond project needs.
-- Documenting configuration changes so results are interpretable.
-- Acknowledging teammate contributions and prior experiment generations.
-- Presenting limitations honestly (lightweight environment, small seed count, incomplete worker sweep in Q2 matrix).
+<!-- TODO: Team to complete. Address stakeholders, resource use, safety, equity, and professional responsibilities per the Senior Design ethics injection worksheet. -->
 
 ---
+
 
 ## 5. Results, Analysis, and Verification
 
@@ -253,17 +239,22 @@ Time decreases modestly from 1 to 4 workers (~25%) then plateaus. The gradient u
 
 High variance and no consistent improvement with worker count. The best single run was 4 workers, not 16.
 
-### 5.2 Quarter 2: Profile Comparison on Nautilus (30 iterations)
+### 5.2 Quarter 2: Profile Comparison on Nautilus
+
+**30-iteration runs (baseline and scaled profiles):**
 
 | Profile | 4w best / final | 16w best / final | 16w time (min) | Solved? |
 |---------|-----------------|------------------|----------------|---------|
 | baseline | 35.1 / 30.4 | 35.9 / 35.9 | 3.66 | No |
 | scaled | 44.2 / 32.9 | 63.6 / 47.2 | 9.43 | No |
-| hpo (200 iter)* | 124.6 / 42.9 | **253.3 / 185.9** | 28.94 | **Yes @ iter 29** |
 
-*HPO cluster runs used 200 iterations; baseline and scaled used 30.
+**200-iteration runs (HPO profile):**
 
-At 30 iterations, neither baseline nor scaled solves the environment. Scaled batching improves peak reward over baseline (63.6 vs 35.9 at 16w) but remains far below the +200 threshold. Only the HPO profile with sufficient training horizon reliably produces successful landings.
+| Profile | 4w best / final | 16w best / final | 16w time (min) | Solved? |
+|---------|-----------------|------------------|----------------|---------|
+| hpo | 124.6 / 42.9 | **253.3 / 185.9** | 28.94 | **Yes @ iter 29** |
+
+At 30 iterations, neither baseline nor scaled solves the environment. Scaled batching improves peak reward over baseline (63.6 vs 35.9 at 16w) but remains far below the +200 threshold. Only the HPO profile with a longer training horizon reliably produces successful landings.
 
 **Interpretation:** Batch scaling alone is insufficient. Hyperparameters tuned for a specific worker count are necessary for strong learning on the cluster.
 
@@ -296,11 +287,25 @@ Local runs sanity-checked the pipeline without cluster network overhead:
 
 Local HPO at 16 workers reaches +123.8 final in 30 iterations without solving (+200). Shorter horizon and disabled evaluation on Windows limit direct comparison to cluster HPO, but the trend holds: HPO profile outperforms baseline and scaled locally.
 
-### 5.5 Thomas's Complementary `--compare` Experiments
+### 5.5 Thomas's HPO Comparison Study (`hpo_cmp_*`)
 
-Thomas's `hpo_cmp_baseline_r*` and `hpo_cmp_tuned_r*` runs (30 iter, workers 1–16) pair default hyperparameters against HPO config with scaled batching always enabled. At 16 workers, tuned runs reached best rewards of **+184** (r1) and **+209** (r2), with r2 solving in 30 iterations. His `compare_hpo.py` aggregates these alongside historical `nautilus3`–`nautilus5` and `long_test` runs.
+Thomas ran a controlled two-arm experiment via `./cluster/run.sh --compare`: for each worker count in {1, 2, 4, 8, 16}, the pipeline trains once with default PPO hyperparameters and once with `configs/hpo_params.json`, holding scaled batch sizing and evaluation constant across both arms. Three independent repeats per arm (`r1`, `r2`, `r3`) provide run-level statistics. Results are documented in `docs/hpo_cmp_analysis.md` and visualized in twelve generated figures (reward scaling, bar charts, success rate, wall-clock time).
 
-This independently confirms our Q2 conclusion: tuned hyperparameters dramatically outperform defaults when batch scaling is held constant.
+**Aggregated 16-worker results (mean ± std across 3 repeats, 30 iter):**
+
+| Metric | Baseline | Tuned | Change |
+|--------|----------|-------|--------|
+| Best reward | 99.5 ± 5.2 | **198.3 ± 12.9** | +99.2% |
+| Final reward | 92.0 ± 10.5 | **189.1 ± 10.5** | +105.6% |
+| Wall-clock time (min) | 5.68 ± 0.37 | 5.15 ± 0.90 | −9.4% |
+
+**Scaling pattern:** Tuned configs *underperform* defaults at 1–2 workers (best reward −53% and −29% vs baseline), show mixed results at 4 workers (+39% best reward), and dominate at 8–16 workers (+69% and +99% best reward respectively). At 16 workers, one tuned repeat (`r2`) reached best reward **+208.9** and final **+200.7**, solving within 30 iterations.
+
+**Variance:** Low worker counts exhibit high coefficient of variation (CV > 100% for some metrics at 1w). At 16w, tuned runs are more stable (CV ≈ 6–7% for best/final reward), suggesting that HPO tuning reduces run-to-run noise as parallelism increases.
+
+**Relationship to our profile matrix:** Thomas's "baseline" arm uses scaled batching (not our Q1-style `baseline` profile), so his comparison isolates the effect of hyperparameters alone. Our three-profile matrix adds the further distinction between unscaled defaults (`baseline` profile), scaled batches only (`scaled`), and scaled + HPO (`hpo`). Together, the two studies show that both batch coordination and hyperparameter tuning are necessary—and that tuning is worker-count-dependent.
+
+Thomas's `compare_hpo.py` also aggregates historical runs (`nautilus3`–`nautilus5`, `long_test(3)`/`long_test(5)`) into 30-iter and 200-iter horizon tables, providing longitudinal context for the `hpo_cmp` sweeps.
 
 ### 5.6 Analysis: Why Distribution Method Dominates Worker Count
 
@@ -310,14 +315,28 @@ This independently confirms our Q2 conclusion: tuned hyperparameters dramaticall
 
 **Amdahl's Law:** For LunarLander, experience collection is fast relative to gradient updates. Parallelizing collection yields diminishing returns for wall-clock time regardless of profile.
 
-### 5.7 Limitations
+### 5.7 Addressing Quarter 1 Future Work
+
+The Q1 report (`docs/final_report.md`, §8) proposed four directions for Quarter 2. The table below summarizes what the team accomplished, drawing on Kyle's profile matrix, Thomas's HPO comparison study, and Salif's early baseline work.
+
+| Q1 proposal | Status | What we did | Remaining gap |
+|-------------|--------|-------------|---------------|
+| **Larger batches** (16k–32k timesteps) | **Partially addressed** | `scaled` and `hpo` profiles scale `train_batch_size` to `max(4000, 1000 × workers)`—reaching **16,000** at 16 workers. Thomas's compare runs use the same formula. | Did not test 32k+ batches; LunarLander still bottlenecks on gradient update, not collection. |
+| **Multiple seeds** per configuration | **Addressed** | Kyle: explicit seeds {0, 1, 2} on 200-iter HPO (16w best 242.5 ± 5.7). Thomas: 3 independent repeats per arm in `hpo_cmp_*` with mean ± std reporting. | n = 3 is still small for rigorous confidence intervals; more repeats would strengthen claims. |
+| **Heavier environment** (MuJoCo HalfCheetah) | **Not addressed** | Stayed on LunarLander to complete the controlled profile comparison and validate HPO configs against prior `long_test(5)` results. | MuJoCo/Atari remains the best next step for throughput-focused scaling claims. |
+| **GPU comparison** on Nautilus | **Not addressed** | All experiments used CPU-only training to match Q1 baseline and isolate worker/distribution effects. | GPU nodes on Nautilus were not benchmarked; would require image and driver setup. |
+
+Quarter 2 deliberately prioritized the items most directly motivated by Q1 findings: batch scaling and variance reduction. The two items we did not pursue (heavier env, GPU) require significant infrastructure changes and are better scoped as a follow-on project than as extensions of the same LunarLander study.
+
+### 5.8 Limitations
 
 1. **Environment:** LunarLander is too cheap per step for dramatic throughput scaling; conclusions about speed may not transfer to MuJoCo or Atari.
-2. **Worker sweep:** Q2 matrix focused on 4 and 16 workers; intermediate counts (8w) are covered only in Q1 and Thomas's runs.
-3. **Seeds:** Three seeds reduce but do not eliminate variance; formal confidence intervals would need more replications.
-4. **4-worker HPO:** We did not re-tune hyperparameters specifically for 4-worker cluster runs.
-5. **Cluster variability:** Absolute Nautilus times vary with node load and scheduling.
-6. **Team continuity:** Q2 matrix and seed runs were executed primarily by Kyle after Quarter 1; Salif and Thomas's earlier work informed HPO configs and comparison tooling.
+2. **Worker sweep:** Kyle's Q2 matrix focused on 4 and 16 workers; Thomas's `hpo_cmp` and Q1 `nautilus` sweeps cover 1–16, but the three-profile comparison was not run at 8 workers.
+3. **Seeds and repeats:** Three seeds/repeats reduce but do not eliminate variance; Thomas's analysis documents CV > 100% at low worker counts.
+4. **4-worker HPO:** Parameters tuned for 16 workers do not transfer to 4 workers (confirmed by both Kyle's seed runs and Thomas's 4w compare tables).
+5. **Methodological difference:** Thomas's compare baseline arm uses scaled batches; Kyle's `baseline` profile uses true RLlib defaults—the two "baseline" definitions are not identical.
+6. **Branch integration:** Thomas's latest analysis (`hpo_results_tracker` branch) and Kyle's profile matrix (`q2-progress` branch) were developed in parallel and are not yet merged into a single codebase.
+7. **Cluster variability:** Absolute Nautilus times vary with node load and scheduling.
 
 ---
 
@@ -330,28 +349,36 @@ We set out to build a distributed RL training pipeline and to understand when sc
 - A reproducible, automated pipeline runs locally and on NRP Nautilus.
 - Quarter 1 quantified modest speedups and exposed learning instability under naive scaling.
 - Quarter 2 showed that **distribution method**—especially HPO-tuned hyperparameters aligned with batch scale—determines whether 16 workers produce a solving policy.
-- Multi-seed validation confirms that strong 16-worker HPO results are reproducible, not outliers.
+- Multi-seed and multi-repeat validation (Kyle's seeds, Thomas's `hpo_cmp` repeats) confirms that strong 16-worker results are reproducible, not outliers.
+- Two of four Q1 future-work items (larger batches, multiple seeds) were substantially addressed; the other two (heavier env, GPU) remain documented open problems.
 
 ### 6.2 Where We Succeeded
 
 - **Infrastructure:** `cluster/run.sh`, KubeRay deployment, custom Docker image, cross-platform fixes, and JSON result schema provide lasting value for the lab.
-- **Scientific clarity:** The three-profile matrix cleanly separates "more workers" from "better distribution."
-- **Collaboration:** Thomas's HPO sweep supplied the configuration that made Q2 cluster success possible; his `--compare` tooling independently verified the default-vs-tuned gap. Salif's local baselines grounded Q1 expectations against laptop performance.
+- **Scientific clarity:** Kyle's three-profile matrix separates batch scaling from hyperparameter tuning; Thomas's two-arm compare study quantifies the tuning effect across all worker counts with statistical aggregation.
+- **Collaboration:** Thomas's `long_test(5)` HPO sweep supplied the configuration that made Q2 cluster success possible; his `hpo_cmp` analysis (`docs/hpo_cmp_analysis.md`) independently verified that tuning gains concentrate at 8–16 workers. Salif's local baselines grounded Q1 expectations against laptop performance.
 
-### 6.3 Where We Fell Short
+### 6.3 Where We Fell Short (and Why)
 
-- We did not migrate to a heavier environment (MuJoCo HalfCheetah) where parallel collection should dominate iteration time, as proposed in the Q1 future-work list.
-- GPU experiments on Nautilus were not completed.
-- 4-worker cluster performance with 16-worker-tuned HPO params remains weak, leaving an open question about per-worker retuning.
-- Q2-specific visualization (profile comparison charts, seed variance plots) can still be refined for presentation.
+**Q1 future work not completed:**
+
+- **MuJoCo / heavier environments:** Would have required new dependencies, longer iteration times, and a separate HPO sweep—out of scope once we committed to validating the LunarLander HPO pipeline and profile framework first.
+- **GPU comparison:** Nautilus GPU scheduling and CUDA image configuration were not attempted; CPU-only training kept experiments comparable to Q1.
+
+**Other gaps:**
+
+- 4-worker cluster performance with 16-worker-tuned HPO params remains weak; per-worker retuning was not run.
+- Kyle's Q2-specific profile comparison charts were not generated; Thomas's `hpo_cmp` figures partially fill this gap for the default-vs-tuned comparison but not for baseline/scaled/hpo.
+- Codebase remains on two branches (`q2-progress` and `hpo_results_tracker`) pending merge of `cluster/run.sh`.
 
 ### 6.4 Future Work
 
-1. **Heavier environments** (MuJoCo, Atari) to test throughput scaling where Amdahl's serial fraction shrinks.
-2. **Per-worker HPO** for 4-worker and 8-worker counts to test transferability.
-3. **GPU comparison** on Nautilus GPU nodes.
-4. **Integrate** Thomas's `compare_hpo.py` with Kyle's `compare_matrix.py` into a unified report dashboard.
-5. **Merge** `q2-progress` and `hpo_results_tracker` branches, reconciling `train.py` profile system with Thomas's `--compare` mode.
+1. **Merge branches** and unify `cluster/run.sh` to support both `--profile` flags (Kyle) and `--compare` mode (Thomas).
+2. **Heavier environments** (MuJoCo HalfCheetah, Atari) where per-step simulation cost should make worker parallelism dominate wall-clock time—the primary Q1 proposal we did not reach.
+3. **GPU vs CPU** benchmarks on Nautilus GPU nodes.
+4. **Per-worker HPO** at 4 and 8 workers; Thomas's compare data already shows tuning hurts at 1–2w, suggesting a minimum worker threshold for transferability.
+5. **32k+ batch sizes** to further shift the Amdahl bottleneck toward parallel collection.
+6. **Unified dashboard** combining `compare_matrix.py`, `compare_hpo.py`, and `analyze_hpo_cmp_report.py` for submission-ready figures.
 
 ### 6.5 Conclusion
 
@@ -383,7 +410,9 @@ The project's primary contribution is not a faster LunarLander trainer. It is an
 
 [10] S. Sanogo, T. Hagos, and K. Wong, "Distributed RL Scaling — Internal Experiment Notes," `results/notes.md`, Cal Poly CSC491, 2026.
 
-[11] T. Hagos, "HPO Comparison Runs (`hpo_cmp_*`)," commit `fbfb4ac`, *Lifsaa/CSC491* repository, Jun. 2026.
+[11] T. Hagos, "HPO Comparison Runs (`hpo_cmp_*`) and Analysis," commits `fbfb4ac`, `355bd77`, *Lifsaa/CSC491* repository, Jun. 2026.
+
+[12] T. Hagos, *HPO Comparison Report: Baseline vs Tuned PPO*, `docs/hpo_cmp_analysis.md`, Cal Poly CSC491, Jun. 2026.
 
 ---
 
@@ -397,8 +426,13 @@ The project's primary contribution is not a faster LunarLander trainer. It is an
 | Nautilus matrix experiments | Complete |
 | Multi-seed HPO validation (seeds 0, 1, 2) | Complete |
 | Cluster automation (`cluster/run.sh`, matrix/seed scripts) | Complete |
-| Comparison tooling (`compare_matrix.py`, `compare_hpo.py`, `compare.py`) | Complete |
-| Charts (`plot_scaling.py`; Q2 profile charts pending) | Partial |
+| Comparison tooling (`compare_matrix.py`, `compare_hpo.py`, `analyze_hpo_cmp_report.py`, `compare.py`) | Complete (Thomas's tools on `hpo_results_tracker`) |
+| HPO comparison analysis (`docs/hpo_cmp_analysis.md` + 12 figures) | Complete (Thomas, `hpo_results_tracker`) |
+| Charts (`plot_scaling.py`; Kyle Q2 profile charts) | Partial |
+| Q1 future work: larger batches | Partial (16k at 16w) |
+| Q1 future work: multiple seeds/repeats | Complete |
+| Q1 future work: heavier environment | Not started |
+| Q1 future work: GPU comparison | Not started |
 | Cross-platform Windows/Nautilus setup docs | Complete |
 | Final report (this document) | Complete |
 
@@ -421,8 +455,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_solo_pipeline.ps1 -Phase 
 ```
 
 ```bash
-# Thomas's HPO comparison sweep
+# Thomas's HPO comparison sweep (hpo_results_tracker branch)
 ./cluster/run.sh --compare --skip-deploy
 python src/compare_hpo.py
 python src/plot_hpo_comparison.py
+python src/analyze_hpo_cmp_report.py   # generates docs/hpo_cmp_analysis.md + figures
 ```
