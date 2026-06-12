@@ -49,8 +49,9 @@ def plot_time_vs_workers():
 
     ax.set_xlabel("Workers", fontsize=10, labelpad=8)
     ax.set_ylabel("Wall-clock time (min)", fontsize=10, labelpad=8)
-    ax.set_ylim(0, max(times) + 1)
-    ax.yaxis.set_major_locator(ticker.MultipleLocator(1))
+    y_max = ((int(max(times)) // 5) + 1) * 5
+    ax.set_ylim(0, y_max)
+    ax.yaxis.set_major_locator(ticker.MultipleLocator(5))
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.tick_params(axis="both", which="both", length=0)

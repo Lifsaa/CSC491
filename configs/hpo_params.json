@@ -1,0 +1,74 @@
+{
+  "metric": "eval_reward",
+  "source_run": "results/runs/long_test(5)",
+  "by_workers": {
+    "16": {
+      "lr": 0.00040766743303154846,
+      "gamma": 0.9929935600857289,
+      "lambda_": 0.9820714664528546,
+      "clip_param": 0.2676695262786424,
+      "entropy_coeff": 0.0009652869567910057,
+      "num_epochs": 30,
+      "fcnet_hiddens": [
+        128,
+        128
+      ],
+      "fcnet_activation": "tanh"
+    },
+    "1": {
+      "lr": 0.0008581355476302897,
+      "gamma": 0.9633955961723571,
+      "lambda_": 0.9283948020534987,
+      "clip_param": 0.1587657141974803,
+      "entropy_coeff": 0.009436014089371185,
+      "num_epochs": 15,
+      "fcnet_hiddens": [
+        256,
+        256,
+        128
+      ],
+      "fcnet_activation": "tanh"
+    },
+    "2": {
+      "lr": 0.0005957874557366323,
+      "gamma": 0.9638780163704653,
+      "lambda_": 0.9357883543077267,
+      "clip_param": 0.2708104446154708,
+      "entropy_coeff": 0.003314437300748646,
+      "num_epochs": 30,
+      "fcnet_hiddens": [
+        256,
+        256,
+        128
+      ],
+      "fcnet_activation": "tanh"
+    },
+    "4": {
+      "lr": 0.0006111469924111526,
+      "gamma": 0.9930676963676879,
+      "lambda_": 0.9099977893130582,
+      "clip_param": 0.15085350466404318,
+      "entropy_coeff": 0.03567706292426148,
+      "num_epochs": 20,
+      "fcnet_hiddens": [
+        256,
+        256,
+        128
+      ],
+      "fcnet_activation": "tanh"
+    },
+    "8": {
+      "lr": 0.000906226347126195,
+      "gamma": 0.9891587696466194,
+      "lambda_": 0.9461479362252931,
+      "clip_param": 0.2561058352572911,
+      "entropy_coeff": 0.00022637229697395497,
+      "num_epochs": 20,
+      "fcnet_hiddens": [
+        128,
+        128
+      ],
+      "fcnet_activation": "tanh"
+    }
+  }
+}

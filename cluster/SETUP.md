@@ -2,6 +2,31 @@
 
 This is the minimum setup you need to run the Nautilus Ray experiments.
 
+## Quick setup (Windows)
+
+From PowerShell in the repo root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\cluster\setup-windows.ps1
+```
+
+This installs/configures kubectl, helm, krew, oidc-login, the KubeRay helm repo, and patches your kubeconfig for Windows OIDC.
+
+After downloading your kubeconfig from the NRP portal to `C:\Users\<you>\.kube\config`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\cluster\patch-kubeconfig.ps1
+powershell -ExecutionPolicy Bypass -File .\cluster\verify-cluster.ps1
+```
+
+Run experiments from **Git Bash** (not PowerShell):
+
+```bash
+./cluster/run.sh --name matrix_hpo --profile hpo --workers 4,16 --iterations 200
+```
+
+The cluster uses Thomas's Docker image (`docker.io/thomhags611/ray-rl`) — you do **not** need Docker locally unless you are rebuilding the image.
+
 ## 1) Install tools
 
 ### kubectl

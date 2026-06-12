@@ -1,0 +1,102 @@
+{
+  "hardware": {
+    "os": "Windows 10",
+    "cpu": "AMD64 Family 23 Model 8 Stepping 2, AuthenticAMD",
+    "cpu_cores": 16,
+    "ram_gb": 15.9,
+    "python": "3.12.2",
+    "cuda_available": false,
+    "using_cuda": false
+  },
+  "config": {
+    "environment": "LunarLander-v3",
+    "algorithm": "PPO",
+    "num_workers": 4,
+    "num_iterations": 5,
+    "num_gpus": 0,
+    "seed": null,
+    "distribution": {
+      "profile": "scaled",
+      "description": "Worker-scaled batch with fixed minibatch=256 (gen3/gen4)",
+      "rollout_fragment_length": 200,
+      "train_batch_size": 4000,
+      "minibatch_size": 256,
+      "evaluation_enabled": false
+    },
+    "hpo_config_path": null,
+    "ppo_hyperparameters": {
+      "lr": 0.0003,
+      "gamma": 0.999,
+      "lambda_": 0.98,
+      "clip_param": 0.2,
+      "entropy_coeff": 0.01,
+      "num_epochs": 20,
+      "fcnet_hiddens": [
+        256,
+        256
+      ],
+      "fcnet_activation": "tanh"
+    }
+  },
+  "summary": {
+    "total_time_min": 0.5,
+    "final_reward": -100.21,
+    "best_reward": -100.21,
+    "avg_reward": -143.19,
+    "avg_episode_len": 98.1,
+    "success_rate_pct": 0.0,
+    "first_success_iteration": null
+  },
+  "iterations": [
+    {
+      "iteration": 1,
+      "reward": -190.5,
+      "episode_len": 93.5,
+      "episodes": 41,
+      "timesteps": 0,
+      "iter_time_sec": 6.2,
+      "success": false,
+      "eval_reward": -190.5
+    },
+    {
+      "iteration": 2,
+      "reward": -158.19,
+      "episode_len": 100.2,
+      "episodes": 42,
+      "timesteps": 0,
+      "iter_time_sec": 6.0,
+      "success": false,
+      "eval_reward": -158.19
+    },
+    {
+      "iteration": 3,
+      "reward": -125.59,
+      "episode_len": 103.2,
+      "episodes": 39,
+      "timesteps": 0,
+      "iter_time_sec": 6.0,
+      "success": false,
+      "eval_reward": -125.59
+    },
+    {
+      "iteration": 4,
+      "reward": -141.46,
+      "episode_len": 93.5,
+      "episodes": 44,
+      "timesteps": 0,
+      "iter_time_sec": 6.0,
+      "success": false,
+      "eval_reward": -141.46
+    },
+    {
+      "iteration": 5,
+      "reward": -100.21,
+      "episode_len": 100.2,
+      "episodes": 40,
+      "timesteps": 0,
+      "iter_time_sec": 5.7,
+      "success": false,
+      "eval_reward": -100.21
+    }
+  ]
+}

@@ -1,18 +1,31 @@
 # Distributed RL Scaling (Ray RLlib + Nautilus)
 
-We train a PPO agent on `LunarLander-v3` with Ray RLlib and measure what changes when we scale workers on NRP Nautilus.
+We train a PPO agent on `LunarLander-v3` with Ray RLlib and measure how **worker count** and **distribution method** affect training speed and learning quality on NRP Nautilus.
+
+**Active development branch:** `q2-progress` (not merged to `main` yet).
 
 ## Repo layout
 
 ```
 CSC491/
-├── src/                  train.py, compare.py, plot_scaling.py, demo.py
-├── cluster/              run.sh, values.yaml, SETUP.md
-├── results/              JSON outputs (local + Nautilus)
-├── docs/                 reports + charts
-├── requirements.txt
-└── README.md
+├── src/                  train.py, compare.py, compare_matrix.py, tune_hpo.py
+├── configs/              frozen HPO hyperparameters (hpo_params.json)
+├── scripts/              local matrix runner, HPO config builder
+├── cluster/              run.sh, values.yaml, Dockerfile, SETUP.md
+├── results/runs/         grouped experiment outputs
+├── docs/                 Q1 reports + charts
+└── requirements.txt
 ```
+
+## Distribution profiles
+
+Three methods, selectable via `--profile`:
+
+| Profile | What it does |
+|---------|----------------|
+| `baseline` | Q1-style RLlib defaults (no worker-scaled batching) |
+| `scaled` | Worker-scaled batch + fixed minibatch=256 (gen3/gen4) |
+| `hpo` | Scaled batch + per-worker tuned hyperparameters from `configs/hpo_params.json` |
 
 ## Local setup
 
@@ -20,64 +33,85 @@ Python 3.12 recommended.
 
 ```bash
 python -m venv venv
-```
-
-Activate it:
-
-```bash
-# Windows
-.\venv\Scripts\activate
-
-# Mac/Linux
-source venv/bin/activate
-```
-
-Install deps:
-
-```bash
+.\venv\Scripts\activate          # Windows
 pip install -r requirements.txt
 ```
 
 ## Run locally
 
+Single run:
+
 ```bash
-python src/train.py --workers 1 --name yourname
-python src/train.py --workers 4 --name yourname
+python src/train.py --workers 4 --name salif --profile scaled
+python src/train.py --workers 16 --name matrix --profile hpo --iterations 200 --seed 42
 ```
 
-Results land in `results/` as `4w_cpu_yourname.json`.
+Full comparison matrix (baseline vs scaled vs hpo):
+
+```bash
+python scripts/run_local_matrix.py --all-profiles --workers 4 16 --iterations 30
+```
 
 ## Run on Nautilus
 
-First-time setup (kubectl + helm + OIDC): see [`cluster/SETUP.md`](cluster/SETUP.md).
+**Windows first-time setup:**
 
-Run the full Nautilus pipeline:
-
-```bash
-./cluster/run.sh
+```powershell
+powershell -ExecutionPolicy Bypass -File .\cluster\setup-windows.ps1
+# Download kubeconfig from NRP portal -> C:\Users\<you>\.kube\config
+powershell -ExecutionPolicy Bypass -File .\cluster\patch-kubeconfig.ps1
+powershell -ExecutionPolicy Bypass -File .\cluster\verify-cluster.ps1
 ```
 
-Useful flags:
+Full details: [`cluster/SETUP.md`](cluster/SETUP.md). Use **Git Bash** for `run.sh`.
+
+**Recommended Q2 matrix runs** (4w vs 16w, three distribution methods):
 
 ```bash
-./cluster/run.sh --skip-deploy   # reuse an existing cluster
-./cluster/run.sh --cleanup       # tear down the cluster
+# 1. Baseline (Q1-style)
+./cluster/run.sh --name matrix_baseline --profile baseline --workers 4,16 --iterations 30
+
+# 2. Scaled batching (no HPO)
+./cluster/run.sh --skip-deploy --name matrix_scaled --profile scaled --workers 4,16 --iterations 30
+
+# 3. HPO-tuned (uses configs/hpo_params.json)
+./cluster/run.sh --skip-deploy --name matrix_hpo --profile hpo --workers 4,16 --iterations 200
+
+# 4. Multi-seed (repeat with different seeds)
+./cluster/run.sh --skip-deploy --name matrix_hpo_s0 --profile hpo --workers 4,16 --iterations 200 --seed 0
 ```
 
-What these files do:
+Re-tune hyperparameters (optional):
 
-- **`cluster/values.yaml`**: the Ray cluster shape (head/worker resources + 16 worker pods).
-- **`cluster/run.sh`**: deploys the cluster, installs deps on all pods, runs 1/2/4/8/16 worker experiments, then pulls JSON results back into `results/`.
+```bash
+./cluster/run.sh --tune --workers 1,2,4,8,16
+python scripts/build_hpo_config.py long_test(5)   # or copy from a new tune run
+```
+
+Cleanup:
+
+```bash
+./cluster/run.sh --cleanup
+```
 
 ## View results
+
+All results:
 
 ```bash
 python src/compare.py
 ```
 
-## Make the charts
+One experiment folder (with 4w vs 16w checkpoint analysis):
+
+```bash
+python src/compare_matrix.py matrix_hpo --workers 4 16
+python src/compare.py --run matrix_hpo
+```
+
+Charts:
 
 ```bash
 python src/plot_scaling.py
+python src/plot_reward_curve.py results/runs/matrix_hpo/4w_cpu_matrix_hpo.json
 ```
-
