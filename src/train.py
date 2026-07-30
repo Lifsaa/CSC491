@@ -1,6 +1,6 @@
 """
 PPO training on LunarLander-v3.
-Run with: python src/train.py --workers 2 --name salif
+Run with: python src/train.py --workers 2 --name local-baseline
 Results go to results/ as self-contained JSON files.
 """
 

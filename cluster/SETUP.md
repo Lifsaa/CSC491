@@ -1,8 +1,8 @@
-# Nautilus Setup (kubectl + helm)
+# Nautilus setup (kubectl and Helm)
 
 This is the minimum setup you need to run the Nautilus Ray experiments.
 
-## 1) Install tools
+## 1) Install the tools
 
 ### kubectl
 
@@ -31,7 +31,7 @@ helm version
 kubectl krew version
 ```
 
-### OIDC login plugin (required for Nautilus)
+### OIDC login plugin
 
 ```bash
 kubectl krew install oidc-login
@@ -54,7 +54,7 @@ In your kubeconfig under the `oidc-login` args, set:
 
 These avoid browser/OIDC issues on Windows.
 
-## 3) Add the KubeRay Helm repo
+## 3) Add the KubeRay Helm repository
 
 ```bash
 helm repo add kuberay https://ray-project.github.io/kuberay-helm
@@ -82,12 +82,12 @@ The cluster pulls a custom image with our Python deps (`torch`, `gymnasium`, `py
 docker login
 ```
 
-### Point the build script and Helm values at your account
+### Set the image name
 
 Edit the image reference in two places so they match your Docker Hub user:
 
-- `cluster/build-image.sh` — set `IMAGE="docker.io/<yourDockerHubUser>/ray-rl:2.46.0-rl"`.
-- `cluster/values.yaml` — set `image.repository: docker.io/<yourDockerHubUser>/ray-rl` and keep `image.tag: 2.46.0-rl` (bump the tag if you want to version future rebuilds).
+- `cluster/build-image.sh`: set `IMAGE="docker.io/<yourDockerHubUser>/ray-rl:2.46.0-rl"`.
+- `cluster/values.yaml`: set `image.repository: docker.io/<yourDockerHubUser>/ray-rl` and keep `image.tag: 2.46.0-rl` (bump the tag if you want to version future rebuilds).
 
 ### Build and push
 
@@ -106,4 +106,15 @@ Once the image is pushed and `values.yaml` points at it:
 ```bash
 ./cluster/run.sh
 ```
+
+## 7) Open the Ray dashboard
+
+Find the head pod and forward the dashboard port:
+
+```bash
+kubectl get pods -n cal-poly-mpanto01 | grep head
+kubectl port-forward <head-pod-name> 8265:8265 -n cal-poly-mpanto01
+```
+
+Open `http://localhost:8265` in a browser.
 

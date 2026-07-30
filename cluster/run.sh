@@ -273,7 +273,7 @@ if $COMPARE; then
 
     log "HPO comparison summary:"
     echo ""
-    (cd "$ROOT_DIR" && python src/compare_hpo.py)
+    (cd "$ROOT_DIR" && python src/analysis/compare_hpo.py)
 else
     for w in "${WORKERS[@]}"; do
         log "Running experiment: $w workers, 30 iterations..."
@@ -298,7 +298,7 @@ else
 
     log "Results summary:"
     echo ""
-    (cd "$ROOT_DIR" && python src/compare.py)
+    (cd "$ROOT_DIR" && python src/analysis/compare_results.py)
 fi
 
 echo ""

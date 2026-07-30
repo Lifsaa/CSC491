@@ -7,6 +7,8 @@ venv/
 
 # Ray
 ray_results/
+results/runs/
+results/ray_tune/
 
 # IDE
 .idea/
@@ -17,7 +19,7 @@ ray_results/
 .DS_Store
 Thumbs.db
 
-# We want results/*.json tracked -- don't ignore them
+# Curated benchmark data under results/benchmarks/ stays tracked.
 
 # Worktrees
 .worktrees/
