@@ -18,6 +18,8 @@ LunarLander is inexpensive to simulate, so experience collection stops being the
 
 Hyperparameter tuning also behaved differently at different scales. Across three matched repeats, tuned configurations performed worse at 1 and 2 workers but better at 4, 8, and 16 workers. At 16 workers, the tuned configuration reached a mean best reward of 198.28, compared with 99.53 for the baseline. The variance in the smaller runs is high, so the reports include the full per-worker statistics rather than presenting one run as conclusive.
 
+![Best reward by worker count, baseline vs tuned](docs/assets/hpo-best-reward-scaling.png)
+
 ![Training time by worker count](docs/assets/training-time-by-workers.png)
 
 The detailed results are in the [distributed scaling report](docs/experiments/distributed-scaling.md) and [HPO comparison](docs/experiments/hpo-comparison.md).
